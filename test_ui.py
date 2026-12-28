@@ -39,7 +39,7 @@ with sync_playwright() as pw:
   p.select_option('aside select',label='Direct links')
   p.select_option('aside select',label='Within two steps')
   p.select_option('aside select',label='Whole graph')
-  p.locator('aside button').nth(1).tap()
+  p.locator('aside button:not(.route)').nth(1).tap()
   assert p.inner_text('aside strong')!='Berserk'
   p.locator('aside summary[style]').first.tap()
   assert 'features' in p.inner_text('aside details[open]')
@@ -55,6 +55,16 @@ with sync_playwright() as pw:
    c.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':width/2+i*d,'y':320,'id':i+2} for i in [-1,1]] if d else []})
   p.mouse.move(140,250);p.mouse.down();p.mouse.move(180,300,steps=5);p.mouse.up()
   p.wait_for_timeout(200)
+  p.tap('#spatial')
+  p.fill('input','Bersrk')
+  p.press('input','Enter')
+  assert p.inner_text('aside strong')=='Berserk'
+  p.tap('.route')
+  p.fill('input','Attack on Titan')
+  p.press('input','Enter')
+  assert 'Shortest path · 1 link' in p.inner_text('aside')
+  p.tap('#spatial')
+  assert p.get_attribute('#spatial','aria-pressed')=='false'
   assert not errors,errors
   print(width,'passed')
   p.close()

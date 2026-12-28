@@ -4,6 +4,12 @@ Open the [interactive graph](https://remiuko.github.io/Title-graph-/) or run `py
 
 This standalone lab does not import tracker code or access library storage. Similarity and sourced relationships are displayed separately. No account or API key is needed.
 
+## Explore
+
+Select **3D** to orbit by dragging a blank area. Shift-drag or use two fingers to pan. Drag a dot to move it, tap to focus, and use the gear to change forces and dot size. Press **3D** again for the flat view. Motion settles when idle.
+
+Search prioritises exact titles and aliases, then suggests approximate matches and tags. Select a title, choose **Find shortest path**, then search for or tap another title. Each step uses a link in the current view. The route measures hops, not historical influence or confidence.
+
 ## Reuse
 
 Import `createEngine` and `communities` from network.js and the default catalogue from library.js. Call `createEngine(catalogue)(shelf, includeCatalogue)` for fresh mutable layout nodes and links. Pass false to hide outside titles. Shelf entries have title and genres, with optional good and bad tag arrays, score, and lowercase synopsis terms. The catalogue tuple is MAL ID, display name, alternate name, format, genres, themes, creators, keywords. Names and aliases are approximate matches. Different editions may collide. No library writes are performed. Run `node test.mjs` to verify.
@@ -14,7 +20,7 @@ Creator, same-sentiment tag, theme, keyword and genre weights are 10, 5, 4, 2 an
 
 build.py reads [Data/manga.csv](https://github.com/lengoctuong/Prj-Manga-Dataset_Programming4DS/tree/b09d5c315b5276341444ce29a0ac9b28ddf336ef/Data) from a historical MyAnimeList dataset. Run `python build.py /path/to/manga.csv`. The original sample uses membership rank within format, with 420 manhwa, 330 manga, 70 light novels and 40 manhua. Only selected metadata and shared terms from a fixed vocabulary are bundled. Keywords can be ambiguous and credits or titles may be incomplete. Original listings are linked from each node.
 
-force.js bundles d3-force 3.0.1 via esbuild 0.28.2 with the simulation, link, many-body, collision and positional forces. See NOTICE.txt for licences.
+force.js bundles d3-force-3d 3.0.9 and Fuse.js 7.5.0 via esbuild 0.28.2 with the simulation, link, many-body, collision and positional forces. See NOTICE.txt for licences. The camera and shortest-path functions in explore.js work independently of the DOM and tracker.
 
 For Chromium interaction checks, serve this directory on port 8000 and run `python test_ui.py` with Playwright and Chromium on your path. Supply a different base URL as the first argument to check a deployed build.
 

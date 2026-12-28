@@ -59,3 +59,19 @@ const sample=['Absolute Regression','Kingdom','Eternally Regressing Knight','The
 const personal=run(sample.map(title=>({title,genres:[]})),false);
 assert(personal.nodes.every(n=>n.id&&n.near.size));
 for(const l of links)for(const f of l.facts||[])assert(f.refs.length&&f.refs.every(([,url])=>url.startsWith('https://')));
+
+import {camera,shortestPath} from './explore.js';
+const [a,b,c,d,e]=Array.from({length:5},()=>({near:new Map()}));
+a.near.set(b,1).set(c,1);
+b.near.set(a,1).set(c,1);
+c.near.set(d,1);
+assert.deepEqual(shortestPath(a,d),[a,c,d]);
+assert.deepEqual(shortestPath(a,e),[]);
+const view=camera(.75,-.37,{x:2,y:4,z:6},500);
+const point={x:70,y:52,z:25};
+view.project(point);
+const {rx,ry,depth:originalDepth}=point;
+view.move(point,30,-20);
+view.project(point);
+assert(Math.abs(point.rx-rx-30)<1e-8 && Math.abs(point.ry-ry+20)<1e-8);
+assert(Math.abs(point.depth-originalDepth)<1e-8);

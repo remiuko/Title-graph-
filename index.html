@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>Title Graph</title><link rel="stylesheet" href="graph.css?v=7"></head>
+<link rel="icon" href="data:,"><title>Title Graph</title><link rel="stylesheet" href="graph.css?v=8"></head>
 <body>
 <header><h1>Title Graph</h1><div class="search"><input type="search" aria-label="Find a title" placeholder="Find a title…" autocomplete="off"><div id="results"></div></div>
 <select id="format" aria-label="Title format"><option value="Both">Manhwa + Manga</option><option value="Mine">Personal titles</option><option value="Linked">Personal + links</option><option hidden id="backlog" value="Backlog">My backlog</option><option>Manhwa</option><option>Manga</option><option value="All">All formats</option><option>Manhua</option><option>Light Novel</option></select>
@@ -12,9 +12,9 @@
 <label>Repulsion<input id="repulsion" type="range" min="10" max="250" value="100"><output>100%</output></label>
 <label>Link strength<input id="pull" type="range" min="10" max="180" value="100"><output>100%</output></label>
 <label>Link distance<input id="length" type="range" min="40" max="200" value="100"><output>100%</output></label>
-<button id="restore">Restore defaults</button></section>
-<div id="zoom"><button id="physics" aria-label="Graph forces">⚙</button><div id="levels"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Fit graph" title="Fit graph">⌖</button></div></div>
-<aside hidden></aside><div id="empty" hidden>No titles on this shelf. Include the catalogue to explore.</div>
+<label>Node size<input id="size" type="range" min="50" max="200" value="100"><output>100%</output></label><button id="restore">Restore defaults</button></section>
+<div id="zoom"><button id="spatial" title="Toggle 3D view" aria-pressed="false">3D</button><button id="physics" aria-label="Graph forces">⚙</button><div id="levels"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Fit graph" title="Fit graph">⌖</button></div></div>
+<div hidden id="hint">Drag to orbit · Pinch or scroll to zoom</div><aside hidden></aside><div id="empty" hidden>No titles on this shelf. Include the catalogue to explore.</div>
 </main>
 <footer><span id="stats"></span><button id="dashboard">Dashboard</button><button id="help" aria-label="How links work">?</button></footer>
 <dialog><button id="done">Close</button><h2>Reading the graph</h2>
@@ -42,4 +42,4 @@
 <select id="minimum" aria-label="Minimum link score"><option value="0">Any strength</option><option value="35">35+ points</option><option value="50">50+ points</option><option value="65">65+ points</option></select>
 <label hidden><input type="checkbox" id="personalOnly"> Rank personal titles only</label><small id="count" aria-live="polite"></small><div id="ranking"></div>
 </dialog>
-<script type="module" src="graph.js?v=7"></script></body></html>
+<script type="module" src="graph.js?v=8"></script></body></html>

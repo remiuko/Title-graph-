@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>Title Graph</title><link rel="stylesheet" href="graph.css?v=2"></head>
+<link rel="icon" href="data:,"><title>Title Graph</title><link rel="stylesheet" href="graph.css?v=3"></head>
 <body>
 <header><h1>Title Graph</h1><div class="search"><input type="search" aria-label="Find a title" placeholder="Find a title…" autocomplete="off"><div id="results"></div></div>
-<button id="colour" aria-pressed="false">Clusters</button></header>
+<select id="format" aria-label="Title format"><option value="Both">Manhwa + Manga</option><option>Manhwa</option><option>Manga</option><option value="All">All formats</option><option>Manhua</option><option>Light Novel</option></select>
+<button id="colour" aria-pressed="true">Clusters</button></header>
 <main>
 <canvas aria-label="Title graph. Search above to select a title."></canvas>
 <div id="zoom"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Fit graph" title="Fit graph">⌖</button></div>
@@ -12,7 +13,7 @@
 <footer><span id="stats"></span><button id="help">How links work</button></footer>
 <dialog><button id="done">Close</button><h2>Reading the graph</h2>
 <p>Hover or tap a dot to trace its links. Drag a title to move it, drag the background to pan, and pinch or scroll to zoom. Tap empty space to clear. Use the arrow keys to pan and + or − to zoom. Choose Direct links or Within two steps in a title’s panel to narrow the graph.</p>
-<p>Larger dots have more links. Turn on Clusters to colour groups with stronger internal links. Grey marks smaller groups. Outside titles come from a 500-title MyAnimeList snapshot and stay out of your library.</p>
+<p>Larger dots have more links. Switch off Clusters for a monochrome view. Grey marks smaller groups. Outside titles come from an 860-title MyAnimeList snapshot and stay out of your library.</p>
 <p>Shared creators carry the most weight, followed by themes, synopsis keywords and genres. Rarer matches count more. A shared format adds a small bonus. These are similarities, not confirmed sequels.</p>
 <p>Each catalogue title suggests two neighbours. Incoming links also appear. Titles without a shared signal stay separate.</p></dialog>
-<script type="module" src="graph.js?v=2"></script></body></html>
+<script type="module" src="graph.js?v=3"></script></body></html>

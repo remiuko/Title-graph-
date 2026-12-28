@@ -9,7 +9,10 @@ with sync_playwright() as pw:
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.set_default_timeout(30000)
   p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8000/')
-  assert '500 titles' in p.inner_text('#stats')
+  assert '750 titles' in p.inner_text('#stats')
+  for fmt,count in [('Manhwa',420),('Manga',330),('All',860),('Both',750)]:
+   p.select_option('#format',fmt)
+   assert str(count)+' titles' in p.inner_text('#stats')
   p.wait_for_timeout(2100)
   p.fill('input','Berserk')
   p.press('input','Enter')

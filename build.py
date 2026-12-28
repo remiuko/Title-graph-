@@ -2,7 +2,7 @@
 import ast,csv,json,sys,re
 from collections import Counter
 rows=sorted(csv.DictReader(open(sys.argv[1],encoding='utf8')),key=lambda r:-int(r['members'] or 0))
-limits={'manhwa':210,'manga':180,'light_novel':70,'manhua':40}
+limits={'manhwa':420,'manga':330,'light_novel':70,'manhua':40}
 data=[]
 seen=set()
 for r in rows:

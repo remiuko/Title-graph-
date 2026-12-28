@@ -1,0 +1,17 @@
+# Title Graph
+
+Open the [interactive graph](https://remiuko.github.io/Title-graph-/) or run `python -m http.server` locally. Search, hover, tap, drag, pinch and zoom. Select a connection to follow it. Clusters toggles weighted communities. The default view is monochrome.
+
+This standalone lab does not import tracker code or access library storage. The links are similarity suggestions, not evidence that two titles belong to a series. No account or API key is needed.
+
+## Reuse
+
+Import `createEngine` and `communities` from network.js. Call `createEngine(catalogue)(shelf, includeCatalogue)` for fresh mutable layout nodes and links. Pass false to hide outside titles. Shelf entries have title and genres, with optional good and bad tag arrays, score, and lowercase synopsis terms. The catalogue tuple is MAL ID, display name, alternate name, format, genres, themes, creators, keywords. Names and aliases are approximate matches. Different editions may collide. No library writes are performed. Run `node test.mjs` to verify.
+
+Creator, same-sentiment tag, theme, keyword and genre weights are 10, 5, 4, 2 and 1. We multiply by an inverse frequency factor and normalise by combined feature count. Format and rating proximity can boost an existing connection. Each catalogue title proposes two neighbours, and each shelf title proposes five plus a shelf match when available. Reciprocal edges merge. Large tag groups use a bounded candidate window. Community colours show the 15 largest groups of at least three titles after greedy modularity merging. The renderer uses D3 force simulation and draws on demand after settling.
+
+## Sources
+
+build.py reads [Data/manga.csv](https://github.com/lengoctuong/Prj-Manga-Dataset_Programming4DS/tree/b09d5c315b5276341444ce29a0ac9b28ddf336ef/Data) from a historical MyAnimeList dataset. Run `python build.py /path/to/manga.csv`. The sample uses membership rank within format, with 210 manhwa, 180 manga, 70 light novels and 40 manhua. Only selected metadata and shared terms from a fixed vocabulary are bundled. Keywords can be ambiguous and credits or titles may be incomplete. Original listings are linked from each node.
+
+force.js bundles d3-force 3.0.1 via esbuild 0.28.2 with the simulation, link, many-body, collision and positional forces. See NOTICE.txt for licences.

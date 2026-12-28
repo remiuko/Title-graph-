@@ -30,3 +30,5 @@ header{flex-wrap:wrap;padding:8px;gap:6px}
 footer{padding:4px 8px;font-size:11px}
 aside{max-height:39%}
 }
+@media(max-width:720px){aside{max-height:32%;width:calc(100% - 78px)}}
+aside select{display:block;background:#26262b;color:#eee;border:1px solid #ffffff26;border-radius:6px;font:inherit;padding:7px;margin:10px 0;width:100%}

@@ -14,6 +14,9 @@ with sync_playwright() as pw:
   p.fill('input','Berserk')
   p.press('input','Enter')
   assert p.inner_text('aside strong')=='Berserk'
+  p.select_option('aside select',label='Direct links')
+  p.select_option('aside select',label='Within two steps')
+  p.select_option('aside select',label='Whole graph')
   p.locator('aside button').nth(1).tap()
   assert p.inner_text('aside strong')!='Berserk'
   p.locator('#colour').tap()

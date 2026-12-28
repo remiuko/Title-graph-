@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>Title Graph</title><link rel="stylesheet" href="graph.css"></head>
+<link rel="icon" href="data:,"><title>Title Graph</title><link rel="stylesheet" href="graph.css?v=2"></head>
 <body>
 <header><h1>Title Graph</h1><div class="search"><input type="search" aria-label="Find a title" placeholder="Find a title…" autocomplete="off"><div id="results"></div></div>
 <button id="colour" aria-pressed="false">Clusters</button></header>
@@ -11,8 +11,8 @@
 </main>
 <footer><span id="stats"></span><button id="help">How links work</button></footer>
 <dialog><button id="done">Close</button><h2>Reading the graph</h2>
-<p>Hover or tap a dot to trace its links. Drag a title to move it, drag the background to pan, and pinch or scroll to zoom. Tap empty space to clear.</p>
+<p>Hover or tap a dot to trace its links. Drag a title to move it, drag the background to pan, and pinch or scroll to zoom. Tap empty space to clear. Use the arrow keys to pan and + or − to zoom. Choose Direct links or Within two steps in a title’s panel to narrow the graph.</p>
 <p>Larger dots have more links. Turn on Clusters to colour groups with stronger internal links. Grey marks smaller groups. Outside titles come from a 500-title MyAnimeList snapshot and stay out of your library.</p>
 <p>Shared creators carry the most weight, followed by themes, synopsis keywords and genres. Rarer matches count more. A shared format adds a small bonus. These are similarities, not confirmed sequels.</p>
 <p>Each catalogue title suggests two neighbours. Incoming links also appear. Titles without a shared signal stay separate.</p></dialog>
-<script type="module" src="graph.js"></script></body></html>
+<script type="module" src="graph.js?v=2"></script></body></html>

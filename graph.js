@@ -7,24 +7,36 @@ const colours=['#fd705f','#44d3e4','#c88aff','#78db87','#ffac54','#6699ff','#f4d
 
 let rows=[],nodes=[],links=[],sim,selected,hover,discover=true,colour=false;
 let w,h,scale=1,x=0,y=0,frame=0;
+let visible=null,target=0,anchor;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function schedule(){if(!frame)frame=requestAnimationFrame(paint)}
 function build(){
   sim?.stop();
   clear();
   ({nodes,links}=network(rows,discover));
-  communities(nodes,links);
+  const groups=communities(nodes,links);
+  // Compress the middle and let smaller communities sit farther out.
+  const radius=16*Math.sqrt(nodes.length);
+  for(const n of nodes){
+    const i=n.cluster<0?groups+n.index:n.cluster;
+    const a=i*2.399963;
+    const d=n.cluster<0?radius*1.12:radius*Math.sqrt((i+.5)/groups);
+    n.cx=d*Math.cos(a);n.cy=d*Math.sin(a);
+    n.x=n.cx+Math.sin(n.index*17)*40;n.y=n.cy+Math.cos(n.index*21)*40;
+  }
   $('#stats').textContent=nodes.length+' titles · '+links.length+' links';
   $('#empty').hidden=!!nodes.length;
   // Virtual coordinates keep the layout stable through resize and fullscreen.
-  sim=forceSimulation(nodes).force('links',forceLink(links).distance(l=>45+50/(1+l.score)).strength(l=>Math.min(.42,.09*l.score)))
-    .force('repel',forceManyBody().strength(-105).distanceMax(330))
+  sim=forceSimulation(nodes).force('links',forceLink(links).distance(l=>30+46/(1+l.score)).strength(l=>l.source.group===l.target.group?Math.min(.6,.15*l.score):.032))
+    .force('repel',forceManyBody().strength(-52).distanceMax(155))
     .force('collision',forceCollide(n=>n.r+6))
-    .force('x',forceX().strength(.042)).force('y',forceY().strength(.042))
+    .force('x',forceX(n=>n.cx).strength(.105)).force('y',forceY(n=>n.cy).strength(.105))
     .alphaDecay(.047).on('tick',schedule);
-  sim.tick(32);
+  sim.tick(42);
   fit();
 }
 function fit(){
+  target=0;
   const radius=nodes.reduce((r,n)=>Math.max(r,Math.hypot(n.x,n.y)+n.r),90);
   scale=Math.min(2,.46*Math.min(w,h)/radius);
   x=y=0;schedule();
@@ -37,15 +49,23 @@ function resize(){
 }
 function tint(n){return colour?colours[n.cluster]||'#aaaab0':n.local?'#fff':'#cdcdcf'}
 function paint(){
-  frame=0;ctx.clearRect(0,0,w,h);
+  frame=0;
+  if(target){
+    const end=Math.abs(target-scale)<.002;
+    const next=end?target:scale+(target-scale)*.26;
+    zoom(next/scale,...anchor,true);
+    if(end)target=0;
+  }
+  ctx.clearRect(0,0,w,h);
   const active=hover||selected;
   for(const n of nodes){
     n.px=w/2+x+n.x*scale;n.py=h/2+y+n.y*scale;
     n.size=Math.max(1.8,n.r*Math.sqrt(scale));
   }
   function edge(a,b,on){
+    if(visible&&(!visible.has(a)||!visible.has(b)))return;
     ctx.strokeStyle=on?'#a286ff':colour?tint(a):'#bec0cc';
-    ctx.globalAlpha=on?.85:active?.028:colour?.25:.14;
+    ctx.globalAlpha=on?.85:active?.018:colour?.25:.115;
     ctx.lineWidth=on?1.45:.8;ctx.beginPath();ctx.moveTo(a.px,a.py);
     const k=colour?.12:.035;
     ctx.quadraticCurveTo((a.px+b.px)/2+k*(b.py-a.py),(a.py+b.py)/2-k*(b.px-a.px),b.px,b.py);ctx.stroke();
@@ -53,17 +73,24 @@ function paint(){
   for(const l of links)edge(l.source,l.target,false);
   if(active)for(const b of active.near.keys())edge(active,b,true);
   for(const n of nodes){
+    if(visible&&!visible.has(n))continue;
     const lit=active===n||active?.near.has(n);
-    ctx.globalAlpha=active&&!lit?.17:1;
+    ctx.globalAlpha=active&&!lit?(visible?.58:.17):1;
+    if(n===active){
+      const glow=ctx.createRadialGradient(n.px,n.py,0,n.px,n.py,30);
+      glow.addColorStop(0,'#9c75ffb0');glow.addColorStop(1,'#8b64ff00');
+      ctx.fillStyle=glow;ctx.fillRect(n.px-30,n.py-30,60,60);
+    }
     ctx.fillStyle=n===active?'#a482ff':lit?'#fff':tint(n);
     ctx.beginPath();ctx.arc(n.px,n.py,n.size+(lit?2:0),0,Math.PI*2);ctx.fill();
     if(n.local){ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.beginPath();ctx.arc(n.px,n.py,n.size+3,0,7);ctx.stroke()}
   }
   ctx.globalAlpha=1;
-  const labels=active?[active,...active.near.keys()]:nodes.filter(n=>scale>1.65||n.near.size>=9||n.local&&scale>.85);
+  const labels=visible?[active,...[...visible].filter(n=>n!==active)]:active?[active,...(scale>1.1?active.near.keys():[])]:nodes.filter(n=>scale>1.1||n.near.size>=9).sort((a,b)=>b.near.size-a.near.size);
   const boxes=[];
   for(const n of labels){
     if(n.px<0||n.px>w||n.py<0||n.py>h)continue;
+    ctx.globalAlpha=active||n.near.size>=9?1:Math.min(1,(scale-1.1)/.85);
     ctx.font=n===active?'600 14px system-ui':'12px system-ui';
     const text=n.title.length>33?n.title.slice(0,31)+'…':n.title;
     const width=ctx.measureText(text).width;
@@ -75,15 +102,20 @@ function paint(){
   }
 }
 function clear(){
-  selected=hover=null;panel.hidden=true;panel.replaceChildren();
+  if(visible)fit();
+  visible=null;target=0;selected=hover=null;panel.hidden=true;panel.replaceChildren();
   $('#results').replaceChildren();$('input').value='';schedule();
 }
 function item(host,tag,text){
   const el=document.createElement(tag);el.textContent=text;host.append(el);return el;
 }
 function focusNode(n){
-  scale=Math.max(scale,1.35);
-  x=-n.x*scale+(w>720?100:0);y=-n.y*scale-h*(w>720 ? .09 : .22);
+  target=0;
+  if(visible){
+    const radius=Math.max(55,...[...visible].map(b=>Math.hypot(n.x-b.x,n.y-b.y)));
+    scale=Math.min(3,Math.min(w>720?w-345:w,h*(w>720?.94:.64))*.42/radius);
+  }else scale=Math.max(scale,1.35);
+  x=-n.x*scale+(w>720?125:0);y=-n.y*scale-h*(w>720 ? .03 : .17);
   schedule();
 }
 function select(n,centre=true){
@@ -95,6 +127,16 @@ function select(n,centre=true){
   item(panel,'small',(n.local?'My library':'Catalogue')+' · '+n.near.size+' links');
   const link=item(panel,'a','View on MyAnimeList ↗');
   link.href='https://myanimelist.net/manga/'+n.id;link.target='_blank';link.rel='noopener noreferrer';
+  const depth=item(panel,'select','');
+  depth.ariaLabel='Connection depth';
+  for(const text of ['Whole graph','Direct links','Within two steps'])item(depth,'option',text);
+  depth.onchange=()=>{
+    visible=null;
+    if(!depth.selectedIndex){fit();return}
+    visible=new Set([n,...n.near.keys()]);
+    if(depth.selectedIndex===2)for(const b of n.near.keys())for(const c of b.near.keys())visible.add(c);
+    hover=null;focusNode(n);
+  };
   for(const [other,l] of [...n.near].sort((a,b)=>b[1].score-a[1].score)){
     const btn=item(panel,'button',other.title);
     item(btn,'small',l.why.join('  •  '));btn.onclick=()=>select(other);
@@ -115,12 +157,17 @@ function point(e){const b=canvas.getBoundingClientRect();return [e.clientX-b.lef
 function hit([a,b]){
   let best=null,d=Infinity;
   for(const n of nodes){
+    if(visible&&!visible.has(n))continue;
     const dist=Math.hypot(n.px-a,n.py-b);
     if(dist<d&&dist<Math.max(12,n.size+4)){best=n;d=dist}
   }
   return best;
 }
-function zoom(f,a=w/2,b=h/2){
+function zoom(f,a=w/2,b=h/2,direct=false){
+  if(!direct&&!reduced.matches){
+    target=Math.max(.06,Math.min(9,(target||scale)*f));
+    anchor=[a,b];schedule();return;
+  }
   const next=Math.max(.06,Math.min(9,scale*f));
   x=a-w/2-(a-w/2-x)*next/scale;y=b-h/2-(b-h/2-y)*next/scale;
   scale=next;schedule();
@@ -129,7 +176,7 @@ canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0017),...point(e)
 const fingers=new Map();
 let start,drag,moved;
 canvas.onpointerdown=e=>{
-  canvas.setPointerCapture(e.pointerId);start=point(e);fingers.set(e.pointerId,start);
+  target=0;canvas.setPointerCapture(e.pointerId);start=point(e);fingers.set(e.pointerId,start);
   moved=fingers.size>1;drag=moved?null:hit(start);hover=null;
 };
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -140,7 +187,7 @@ canvas.onpointermove=e=>{
   moved=true;
   if(fingers.size>1){
     const other=[...fingers.values()].find(v=>v!==old);
-    zoom(distance(other,p)/Math.max(1,distance(other,old)),...other);
+    zoom(distance(other,p)/Math.max(1,distance(other,old)),...other,true);
   }else if(drag){
     drag.x=drag.fx=(p[0]-w/2-x)/scale;drag.y=drag.fy=(p[1]-h/2-y)/scale;
     sim.alpha(.23).restart();
@@ -159,7 +206,22 @@ $('#colour').onclick=e=>{colour=!colour;e.currentTarget.setAttribute('aria-press
 
 $('#help').onclick=()=>$('dialog').showModal();
 $('#done').onclick=()=>$('dialog').close();
-onkeydown=e=>{if(e.key==='Escape'&&!$('dialog').open)clear()};
+onkeydown=e=>{
+  if($('dialog').open)return;
+  if(e.key==='Escape'){clear();return}
+  if(e.target.matches('input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
+  const step=e.shiftKey?90:35;
+  switch(e.key){
+    case '+':case '=':zoom(1.3);break;
+    case '-':zoom(1/1.3);break;
+    case 'ArrowLeft':x+=step;break;
+    case 'ArrowRight':x-=step;break;
+    case 'ArrowUp':y+=step;break;
+    case 'ArrowDown':y-=step;break;
+    default:return;
+  }
+  e.preventDefault();schedule();
+};
 new ResizeObserver(resize).observe(canvas);
 resize();
 build();

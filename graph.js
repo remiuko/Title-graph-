@@ -1,11 +1,13 @@
-import {createEngine,communities} from './network.js?v=3';
+import {anchors} from './mechanics.js?v=6';
+import {receiveShelf,personalGraph} from './personal.js?v=5';
+import {createEngine,communities} from './network.js?v=6';
 import catalogue from './catalogue.js?v=3';
 
 import {forceSimulation,forceLink,forceManyBody,forceX,forceY,forceCollide} from './force.js';
 const $=s=>document.querySelector(s),canvas=$('canvas'),ctx=canvas.getContext('2d'),panel=$('aside');
 const colours=['#fd705f','#44d3e4','#c88aff','#78db87','#ffac54','#6699ff','#f4dc58','#f279bc','#60bda2','#9dd6ff','#ff947d','#bccc64','#e8acda','#9986f7','#efba83'];
 
-let rows=[],nodes=[],links=[],sim,selected,hover,discover=true,colour=true;
+let rows=[],nodes=[],links=[],sim,selected,hover,colour=true;
 let w,h,scale=1,x=0,y=0,frame=0;
 let visible=null,target=0,anchor;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -16,13 +18,21 @@ function build(){
   const filter=$('#format').value;
   const subset=catalogue.filter(([, , ,type])=>filter==='All'||type===filter||
     (filter==='Both'&&['Manhwa','Manga'].includes(type)));
-  const network=createEngine(subset);
-  ({nodes,links}=network(rows,discover));
+  const personal=filter==='Mine'||filter==='Linked';
+  if(personal&&!rows.length){
+    nodes=[];links=[];
+    $('#empty').hidden=false;
+    $('#empty').textContent='Open “My titles + links” from Constellation in Clean Tracker on the device that holds your library.';
+    $('#stats').textContent='No shelf connected';
+    schedule();return;
+  }
+  ({nodes,links}=personal?personalGraph(createEngine(catalogue),rows,filter==='Linked'):createEngine(subset)());
   const hubs=[...nodes].sort((a,b)=>b.near.size-a.near.size);
   for(const [rank,n] of hubs.entries()){
     n.hub=rank<10&&n.near.size>=6;
-    n.r=2.6+Math.pow(n.near.size,1.65)*.29;
+    n.r=2.6+Math.min(18,Math.pow(n.near.size,1.65)*.29);
   }
+  $('#personalOnly').checked=personal;
   const groups=communities(nodes,links);
   // Compress the middle and let smaller communities sit farther out.
   const radius=17*Math.sqrt(nodes.length);
@@ -43,16 +53,39 @@ function build(){
     }
   }
   $('#stats').textContent=nodes.length+' titles · '+links.length+' links';
+  if(personal)$('#stats').textContent=rows.length+' personal · '+(nodes.length-rows.length)+' related · '+links.length+' links';
   $('#empty').hidden=!!nodes.length;
   // Virtual coordinates keep the layout stable through resize and fullscreen.
-  sim=forceSimulation(nodes).force('links',forceLink(links).distance(l=>l.source.hub||l.target.hub?47:30+46/(1+l.score)).strength(l=>l.source.hub||l.target.hub?.53:l.source.group===l.target.group?Math.min(.6,.15*l.score):.032))
-    .force('repel',forceManyBody().strength(-52).distanceMax(155))
+  sim=forceSimulation(nodes).force('links',forceLink(links))
+    .force('repel',forceManyBody().distanceMax(170))
     .force('collision',forceCollide(n=>n.r+6))
-    .force('x',forceX(n=>n.cx).strength(.105)).force('y',forceY(n=>n.cy).strength(.105))
+    .force('x',forceX(n=>n.cx)).force('y',forceY(n=>n.cy))
     .alphaDecay(.047).on('tick',schedule);
-  sim.tick(42);
+  tune();
+  sim.tick(reduced.matches?130:42);
+  if(reduced.matches)sim.stop();
   fit();
 }
+function tune(){
+  const value=id=>Number($('#'+id).value)/100;
+  sim.force('x').strength(.105*value('centre'));
+  sim.force('y').strength(.105*value('centre'));
+  sim.force('repel').strength(-52*value('repulsion'));
+  const pull=value('pull'),length=value('length');
+  sim.force('links').distance(l=>length*(l.source.hub||l.target.hub?47:30+46/(1+l.score)))
+    .strength(l=>Math.min(.82,pull*(l.source.hub||l.target.hub?.45:l.source.group===l.target.group?Math.min(.6,.15*l.score):.032)));
+}
+function retune(){
+  for(const input of document.querySelectorAll('#controls input'))input.nextElementSibling.value=input.value+'%';
+  tune();sim.alpha(.4).restart();
+}
+$('#controls').oninput=retune;
+$('#restore').onclick=()=>{
+  for(const input of document.querySelectorAll('#controls input'))input.value=100;
+  retune();
+};
+$('#physics').onclick=()=>$('#controls').hidden=!$('#controls').hidden;
+$('#hideForces').onclick=()=>$('#controls').hidden=true;
 function fit(){
   target=0;
   const radius=nodes.reduce((r,n)=>Math.max(r,Math.hypot(n.x,n.y)+n.r),90);
@@ -65,7 +98,7 @@ function resize(){
   canvas.width=w*ratio;canvas.height=h*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);
   if(selected)focusNode(selected);else fit();
 }
-function tint(n){return colour?colours[n.cluster]||'#aaaab0':n.local?'#fff':'#cdcdcf'}
+function tint(n){return colour?colours[n.cluster]||'#aaaab0':n.local?'#ffffff':'#cdcdcf'}
 function paint(){
   frame=0;
   if(target){
@@ -80,16 +113,18 @@ function paint(){
     n.px=w/2+x+n.x*scale;n.py=h/2+y+n.y*scale;
     n.size=Math.max(1.8,n.r*Math.sqrt(scale));
   }
-  function edge(a,b,on){
+  function edge(a,b,on,l){
     if(visible&&(!visible.has(a)||!visible.has(b)))return;
     ctx.strokeStyle=on?'#a286ff':colour?tint(a):'#bec0cc';
-    ctx.globalAlpha=on?.85:active?.018:colour?.25:.115;
-    ctx.lineWidth=on?1.45:.8;ctx.beginPath();ctx.moveTo(a.px,a.py);
+    ctx.globalAlpha=on?.98:active?.018:colour?.24:.14;
+    if(l.history&&!l.evidence.length)ctx.setLineDash([4,4]);
+    ctx.lineWidth=on?l.width+.5:l.width;ctx.beginPath();ctx.moveTo(a.px,a.py);
     const k=colour?.12:.035;
     ctx.quadraticCurveTo((a.px+b.px)/2+k*(b.py-a.py),(a.py+b.py)/2-k*(b.px-a.px),b.px,b.py);ctx.stroke();
+    if(l.history&&!l.evidence.length)ctx.setLineDash([]);
   }
-  for(const l of links)edge(l.source,l.target,false);
-  if(active)for(const b of active.near.keys())edge(active,b,true);
+  for(const l of links)edge(l.source,l.target,false,l);
+  if(active)for(const b of active.near.keys())edge(active,b,true,active.near.get(b));
   for(const n of nodes){
     if(visible&&!visible.has(n))continue;
     const lit=active===n||active?.near.has(n);
@@ -139,15 +174,19 @@ function focusNode(n){
   x=-n.x*scale+(w>720?125:0);y=-n.y*scale-h*(w>720 ? .03 : .17);
   schedule();
 }
-function select(n,centre=true){
+function select(n,centre=true,filtered=null){
   clear();if(!n)return;
   selected=n;panel.hidden=false;panel.scrollTop=0;
   if(centre||w<720||n.px<320&&n.py>h*.5)focusNode(n);
   const close=item(panel,'button','×');close.ariaLabel='Clear selection';close.onclick=clear;
   item(panel,'strong',n.title);
-  item(panel,'small',(n.type)+' · '+n.near.size+' links');
+  item(panel,'small',(n.local?'Personal · ':'')+n.type+' · '+n.near.size+' links');
+  if(n.id){
   const link=item(panel,'a','View on MyAnimeList ↗');
   link.href='https://myanimelist.net/manga/'+n.id;link.target='_blank';link.rel='noopener noreferrer';
+  }
+  if(n.id===121496)item(panel,'small','Compare five mechanics across these titles. This is a reference point, not a claim of origin.');
+  if(!n.near.size)item(panel,'small','No supported links in this view. Try a broader selection.');
   const depth=item(panel,'select','');
   depth.ariaLabel='Connection depth';
   for(const text of ['Whole graph','Direct links','Within two steps'])item(depth,'option',text);
@@ -158,9 +197,46 @@ function select(n,centre=true){
     if(depth.selectedIndex===2)for(const b of n.near.keys())for(const c of b.near.keys())visible.add(c);
     hover=null;focusNode(n);
   };
-  for(const [other,l] of [...n.near].sort((a,b)=>b[1].score-a[1].score)){
-    const btn=item(panel,'button',other.title+' · '+other.type);
-    item(btn,'small',l.why.join('  •  '));btn.onclick=()=>select(other);
+  if(filtered){
+    const all=item(panel,'button','Showing '+filtered.length+' matches · Show all links');
+    all.onclick=()=>select(n,false);
+  }
+  for(const [other,l] of (filtered||[...n.near]).sort((a,b)=>Number(!!b[1].history)-Number(!!a[1].history)||(b[1].strength||0)-(a[1].strength||0))){
+    const btn=item(panel,'button',other.title+' · '+(other.local?'Personal':other.type));
+    btn.onclick=()=>select(other);
+    if(l.history){
+      const h=l.history;
+      item(panel,'small',h.kind+' · '+h.from+(h.kind==='Influence'?' → ':' / ')+h.to);
+      item(panel,'p',h.note);
+      for(const [name,url] of h.refs){
+        const a=item(panel,'a',name+' ↗');a.href=url;a.rel='noopener noreferrer';a.target='_blank';
+      }
+    }
+    if(!l.evidence.length)continue;
+    item(panel,'small','Similarity · '+(l.match?'Premise comparison':l.evidence.some(e=>/^(Art|Story|Characters|Power rules) ·/.test(e.label))?'Editorial reading':'Shared metadata'));
+    if(l.match){
+      item(panel,'small',l.match.shared.length+'/5 shared mechanics · '+l.match.shared.join(', '));
+      if(!l.history)item(panel,'p',l.match.title+' — '+l.match.contrast);
+    }else{
+      const reasons=l.evidence.filter(t=>!t.label.startsWith('Genre')&&!t.label.startsWith('Synopsis')&&!t.label.startsWith('Format')).slice(0,3);
+      item(panel,'small',reasons.map(t=>t.label).join(' • '));
+    }
+    const genres=l.why.filter(t=>t.startsWith('Genre · ')).map(t=>t.slice(8));
+    if(genres.length)item(panel,'small','Shared genres · '+genres.join(', '));
+    const details=item(panel,'details','');
+    const summary=item(details,'summary',l.strength+'/100 · Why this link?');
+    summary.style.setProperty('--thickness',l.width+'px');
+    if(l.match)item(details,'small',l.match.shared.length+' × 17 for shared mechanics + '+Math.round(l.context*.15)+' from the general score of '+l.context+'/100.');
+    if(l.evidence.some(e=>/^(Art|Story|Characters|Power rules) ·/.test(e.label)))item(details,'small','Art and narrative observations are editorial comparisons, not creator statements.');
+    for(const e of l.evidence){
+      const row=item(details,'small',e.label+'  +'+e.points.toFixed(2)+(e.frequency?' · '+e.frequency+' titles':''));
+      if(e.frequency)row.title=e.frequency+' of '+l.pool+' titles';
+    }
+    const sum=l.evidence.reduce((s,e)=>s+e.points,0);
+    item(details,'small',sum.toFixed(2)+' points ÷ √'+l.features+' features = '+l.score.toFixed(2)+'. Scored across '+l.pool+' titles.');
+    const explain=item(details,'button','Scoring guide');
+    explain.onclick=()=>$('dialog').showModal();
+
   }
   schedule();
 }
@@ -168,8 +244,8 @@ const input=$('input'),results=$('#results');
 input.oninput=()=>{
   results.replaceChildren();
   const q=input.value.trim().toLowerCase();if(!q)return;
-  for(const n of nodes.filter(n=>[n.title,n.alias].some(t=>t?.toLowerCase().includes(q))).slice(0,10)){
-    item(results,'button',n.title+' · '+n.type).onclick=()=>select(n);
+  for(const n of nodes.filter(n=>[n.title,n.alias,...(anchors[n.id]?.slice(2)||[])].some(t=>t?.toLowerCase().includes(q))).slice(0,10)){
+    item(results,'button',n.title+' · '+(n.local?'Personal':n.type)).onclick=()=>select(n);
   }
   if(!results.childElementCount)item(results,'small','No matching titles');
 };
@@ -197,7 +273,7 @@ canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0017),...point(e)
 const fingers=new Map();
 let start,drag,moved;
 canvas.onpointerdown=e=>{
-  target=0;canvas.setPointerCapture(e.pointerId);start=point(e);fingers.set(e.pointerId,start);
+  $('#controls').hidden=true;target=0;canvas.setPointerCapture(e.pointerId);start=point(e);fingers.set(e.pointerId,start);
   moved=fingers.size>1;drag=moved?null:hit(start);hover=null;
 };
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -208,7 +284,8 @@ canvas.onpointermove=e=>{
   moved=true;
   if(fingers.size>1){
     const other=[...fingers.values()].find(v=>v!==old);
-    zoom(distance(other,p)/Math.max(1,distance(other,old)),...other,true);
+    zoom(distance(other,p)/Math.max(1,distance(other,old)),(old[0]+other[0])/2,(old[1]+other[1])/2,true);
+    x+=(p[0]-old[0])/2;y+=(p[1]-old[1])/2;
   }else if(drag){
     drag.x=drag.fx=(p[0]-w/2-x)/scale;drag.y=drag.fy=(p[1]-h/2-y)/scale;
     sim.alpha(.23).restart();
@@ -218,19 +295,62 @@ canvas.onpointermove=e=>{
 canvas.onpointerup=canvas.onpointercancel=e=>{
   fingers.delete(e.pointerId);
   if(!moved&&e.type==='pointerup')select(drag,false);
-  if(!fingers.size){for(const n of nodes)n.fx=n.fy=null;drag=null}
+  if(!fingers.size){
+    for(const n of nodes)n.fx=n.fy=null;
+    if(moved&&drag)sim.alpha(.19).restart();
+    drag=null;
+  }
 };
 canvas.onpointerleave=()=>{hover=null;schedule()};
-const [plus,minus,reset]=document.querySelectorAll('#zoom button');
+const [plus,minus,reset]=document.querySelectorAll('#levels button');
 plus.onclick=()=>zoom(1.4);minus.onclick=()=>zoom(1/1.4);reset.onclick=()=>{clear();fit()};
 $('#format').onchange=build;
 $('#colour').onclick=e=>{colour=!colour;e.currentTarget.setAttribute('aria-pressed',colour);schedule()};
 
+const board=$('#board'),ranking=$('#ranking');
+function rank(){
+  const signal=$('#signal').value,order=$('#sort').value,min=Number($('#minimum').value);
+  const table=nodes.map(n=>{
+    const matches=[...n.near].filter(([,l])=>(!min||l.strength>=min)&&(signal==='Influence'?l.history?.kind==='Influence':!signal||l.why.some(w=>w.startsWith(signal+' · '))));
+    return {n,matches,count:matches.length};
+  }).filter(r=>(!min&&!signal)||r.count);
+  table.sort((a,b)=>(order==='alpha'?0:order==='most'?b.count-a.count:a.count-b.count)||a.n.title.localeCompare(b.n.title));
+  const personalOnly=$('#personalOnly');
+  personalOnly.parentElement.hidden=!nodes.some(n=>n.local);
+  const ranked=personalOnly.checked&&!personalOnly.parentElement.hidden?table.filter(t=>t.n.local):table;
+  const max=Math.max(1,...table.map(t=>t.count));
+  const total=table.reduce((sum,t)=>sum+t.count,0)/2;
+  $('#totals').textContent=table.length+' titles · '+total+' links · '+(table.length?2*total/table.length:0).toFixed(1)+' per title';
+  $('#count').textContent=table.length?'Select a title to see matching links.':'No matches for this link type.';
+  if(ranked!==table)$('#count').textContent=ranked.length+' personal titles ranked by their links in this view.';
+  ranking.replaceChildren();
+  ranking.scrollTop=0;
+  let i=0;
+  function more(){
+    for(const {n,count,matches} of ranked.slice(i,i+25)){
+      const button=item(ranking,'button','');
+      item(button,'span',String(++i));
+      const body=item(button,'div',n.title);
+      item(body,'small',(n.local?'Personal · ':'')+n.type);
+      item(button,'b',String(count));
+      button.style.setProperty('--share',100*count/max+'%');
+      button.onclick=()=>{board.close();select(n,true,signal||min?matches:null)};
+    }
+    if(i<ranked.length){
+      const next=item(ranking,'button','Show more');
+      next.onclick=()=>{next.remove();more()};
+    }
+  }
+  more();
+}
+$('#minimum').onchange=$('#personalOnly').onchange=$('#sort').onchange=$('#signal').onchange=rank;
+$('#dashboard').onclick=()=>{rank();board.showModal()};
+$('#closeBoard').onclick=()=>board.close();
 $('#help').onclick=()=>$('dialog').showModal();
 $('#done').onclick=()=>$('dialog').close();
 onkeydown=e=>{
-  if($('dialog').open)return;
-  if(e.key==='Escape'){clear();return}
+  if(document.querySelector('dialog[open]'))return;
+  if(e.key==='Escape'){$('#controls').hidden=true;clear();return}
   if(e.target.matches('input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
   const step=e.shiftKey?90:35;
   switch(e.key){
@@ -247,3 +367,12 @@ onkeydown=e=>{
 new ResizeObserver(resize).observe(canvas);
 resize();
 build();
+
+receiveShelf(snapshot=>{
+  rows=snapshot;
+  $('#format').value='Linked';
+  build();
+},()=>{
+  $('#format').value='Mine';
+  build();
+});

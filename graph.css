@@ -35,3 +35,34 @@ aside select{display:block;background:#26262b;color:#eee;border:1px solid #fffff
 #format{font:inherit;border:1px solid #ffffff24;border-radius:9px;background:#1b1b20;color:#eee;padding:9px 6px}
 @media(max-width:600px){#format,#colour{font-size:12px;padding:8px 5px}h1{font-size:15px}}
 @media(max-width:345px){#format{width:111px}}
+#dashboard{margin-left:auto;border:1px solid #ffffff24;background:#27272e;color:#fff}
+#help{font-size:15px}
+#board{width:min(94%,490px);overflow:auto;padding:18px}
+#closeBoard{float:right;padding:4px 11px;font-size:18px}
+#board h2{margin:0}
+#totals{color:#bbbcc7;font-size:13px;margin:6px 0 16px}
+.filters{display:flex;gap:8px}
+.filters select{flex:1;min-width:0;padding:10px 6px;background:#29292f;border:1px solid #ffffff1c;border-radius:8px;font:inherit}
+#count{margin:12px 0}
+#ranking{max-height:49dvh;overflow:auto;overscroll-behavior:contain}
+#ranking button{display:grid;grid-template-columns:26px 1fr 28px;align-items:center;text-align:left;width:100%;gap:8px;padding:10px 6px;background:linear-gradient(#a48bff,#a48bff) no-repeat 0 100%/var(--share,0%) 2px;border:0;border-radius:0}
+#ranking button:hover{background-color:#ffffff0c}
+#ranking button:last-child:not(:has(b)){display:block;text-align:center}
+#ranking small{margin:2px 0 0}
+#ranking span{color:#999aa5;font-size:12px}
+#ranking b{color:#d0c3ff;text-align:right}
+#personalOnly{width:auto}#board label:not([hidden]){display:block;margin-top:10px}#stats{min-width:0}
+aside summary{cursor:pointer;font-size:12px;color:#d1c0ff;padding:4px 0 12px}
+aside summary:after{content:'';display:inline-block;width:26px;margin-left:6px;vertical-align:middle;height:var(--thickness);background:#b49afa}
+aside details[open]{padding:8px;background:#ffffff09;border-radius:8px}
+#minimum{width:100%;padding:8px;background:#29292f;color:#eee;border:1px solid #ffffff20;border-radius:8px;font:inherit;margin-top:6px}
+#levels{display:grid;gap:6px}
+#controls{position:absolute;right:60px;bottom:14px;width:min(330px,100% - 72px);padding:16px;background:#17171bfd;border:1px solid #ffffff24;border-radius:12px;z-index:3;max-height:92%;overflow:auto}
+#controls label{display:grid;grid-template-columns:1fr 48px;align-items:center;gap:6px;margin:14px 0;color:#ddd}
+#controls input{grid-column:1;padding:0;accent-color:#a692fa}
+#controls output{grid-column:2;grid-row:2;font-variant-numeric:tabular-nums;text-align:right}
+#hideForces{float:right;padding:2px 8px}
+aside p{font-size:13px;margin:6px 0;line-height:1.45}
+aside a{display:block;font-size:12px;margin-bottom:8px}
+aside details{margin-top:8px}
+dialog a{color:#c4baff}

@@ -8,7 +8,7 @@ This standalone lab does not import tracker code or access library storage. The 
 
 Import `createEngine` and `communities` from network.js. Call `createEngine(catalogue)(shelf, includeCatalogue)` for fresh mutable layout nodes and links. Pass false to hide outside titles. Shelf entries have title and genres, with optional good and bad tag arrays, score, and lowercase synopsis terms. The catalogue tuple is MAL ID, display name, alternate name, format, genres, themes, creators, keywords. Names and aliases are approximate matches. Different editions may collide. No library writes are performed. Run `node test.mjs` to verify.
 
-Creator, same-sentiment tag, theme, keyword and genre weights are 10, 5, 4, 2 and 1. We multiply by an inverse frequency factor and normalise by combined feature count. Format and rating proximity can boost an existing connection. Each catalogue title proposes two neighbours, and each shelf title proposes five plus a shelf match when available. Reciprocal edges merge. Large tag groups use a bounded candidate window. Community colours show the 15 largest groups of at least three titles after greedy modularity merging. The renderer uses D3 force simulation and draws on demand after settling.
+Creator, same-sentiment tag, theme, keyword and genre weights are 10, 5, 4, 2 and 1. We multiply by an inverse frequency factor and normalise by combined feature count. Format and rating proximity can boost an existing connection. Each catalogue title proposes two neighbours, and each shelf title proposes five plus a shelf match when available. Reciprocal edges merge. The inverted index scores all shared features. Expand a score for evidence and use the scoring guide for the formula. Community colours show the 15 largest groups of at least three titles after greedy modularity merging. The renderer uses D3 force simulation and draws on demand after settling.
 
 ## Sources
 
@@ -17,3 +17,11 @@ build.py reads [Data/manga.csv](https://github.com/lengoctuong/Prj-Manga-Dataset
 force.js bundles d3-force 3.0.1 via esbuild 0.28.2 with the simulation, link, many-body, collision and positional forces. See NOTICE.txt for licences.
 
 For Chromium interaction checks, serve this directory on port 8000 and run `python test_ui.py` with Playwright and Chromium on your path. Supply a different base URL as the first argument to check a deployed build.
+
+## Reading connections
+
+Only history.js can supply a directed Influence record. The Dashboard filters those records separately from similarity scores. Its sources include interviews and secondary references. Earlier examples and commentary remain separate. The model follows the distinction between [influence](https://www.wikidata.org/wiki/Property:P737) and [genre](https://www.wikidata.org/wiki/Property:P136). [Literature-Map](https://www.literature-map.com/j.r.r.+tolkien) offers a related exploration interface based on reader preferences.
+
+readings.js contains editorial comparisons for selected titles. mechanics.js tracks five premise features for Solo Leveling comparisons, each worth 17 points with up to 15 more from shared context. Automatic motifs require two sets of cues in both synopses. A lone genre or keyword cannot create a connection. No score establishes inspiration.
+
+For a temporary comparison, choose My titles + links in the tracker’s Constellation guide. personal.js receives a one-time same-origin snapshot over BroadcastChannel. Refresh to clear it. The independent graph also works without the tracker.

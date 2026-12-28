@@ -1,9 +1,12 @@
+import {readings} from './readings.js?v=6';
+import {historyLinks} from './history.js?v=6';
+import {anchors,axes,comparison,motifs} from './mechanics.js?v=6';
 
 const normal=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 export function createEngine(catalogue=[]){
 const books=catalogue.map(([id,title,alias,type,genres,themes,authors,terms])=>({id,title,alias,type,genres,themes,authors,terms}));
 const lookup=new Map();
-for(const b of books)for(const s of [b.title,b.alias])if(normal(s))lookup.set(normal(s),b);
+for(const b of books)for(const s of [b.title,b.alias,...(anchors[b.id]?.slice(2)||[])])if(normal(s))lookup.set(normal(s),b);
 const vocabulary=new Set(books.flatMap(b=>b.terms));
 function network(shelf=[],discover=true){
   const used=new Set();
@@ -27,40 +30,85 @@ function network(shelf=[],discover=true){
         n.tags.set(key,{group,value,weight});
       }
     }
+    for(const [lens,label,ids] of readings)if(ids.includes(n.id))add(lens,[label],4);
+    add('Motif',motifs(n.terms),3);
+    add('Mechanic',[...(anchors[n.id]?.[0]||'')].map(code=>axes[code]),4);
     add('Creator',n.authors,10);add('Theme',n.themes,4);add('Synopsis',n.terms,2);
     add('Praised',n.good,5);add('Criticised',n.bad,5);add('Genre',n.genres,1);
   });
+  // Only strong signals can initiate a pair. Common words and genres
+  // contribute to its score after it qualifies.
+  const curated=new Map();
+  for(const h of historyLinks)for(const [x,y] of [[h.from,h.to],[h.to,h.from]]){
+    if(!curated.has(x))curated.set(x,new Set());
+    curated.get(x).add(y);
+  }
+  for(const n of nodes)for(const [k,t] of n.tags){
+    t.frequency=index.get(k).length;
+    t.points=t.weight*(1+Math.log(nodes.length/t.frequency)*.35);
+  }
   for(const a of nodes){
-    const candidates=new Map();
+    const candidates=new Set();
     for(const [key,t] of a.tags){
-      const ids=index.get(key),w=t.weight*(1+Math.log(nodes.length/ids.length)*.35);
-      // Bound common-tag work on large shelves, sampling around this title.
-      const start=ids.length>300?ids.indexOf(a.index)-150:0;
-      for(let j=0;j<Math.min(ids.length,300);j++){
-        const i=ids[(start+j+ids.length)%ids.length];
-        if(i!==a.index)candidates.set(i,(candidates.get(i)||0)+w);
-      }
+      if(t.group==='Genre'||t.group==='Synopsis')continue;
+      for(const i of index.get(key))if(i!==a.index)candidates.add(i);
     }
     const ranked=[];
-    for(const [i,base] of candidates){
-      const b=nodes[i];
+    for(const i of candidates){
+      const b=nodes[i],match=comparison(a,b);
+      let base=0;
+      const counts=Object.create(null);
+      for(const [key,t] of a.tags)if(b.tags.has(key)){
+        base+=t.points;
+        counts[t.group]=(counts[t.group]||0)+1;
+      }
+      const count=g=>counts[g]||0;
+      // A word or genre is too broad to establish a relationship.
+      const themes=count('Theme'),keywords=count('Synopsis'),genres=count('Genre'),mechanics=count('Mechanic');
+      const reading=count('Art')||count('Story')||count('Characters')||count('Power rules');
+      const documented=curated.get(a.id)?.has(b.id);
+      if(!documented&&!reading&&!match&&!count('Creator')&&!count('Praised')&&!count('Criticised')&&
+         mechanics<2&&themes<2&&!(themes&&(genres>=2||keywords>=2))&&
+         !count('Motif')&&!(mechanics&&themes))continue;
       const similar=a.score!=null&&b.score!=null&&Math.abs(a.score-b.score)<=.5;
-      const score=(base+(similar?1:0)+(a.type&&a.type===b.type ? .25 : 0))/Math.sqrt(a.tags.size+b.tags.size);
-      ranked.push({b,score,similar});
+      const score=(base+(similar?1:0)+(a.type&&a.type!=="Unknown"&&a.type===b.type ? .25 : 0))/Math.sqrt(a.tags.size+b.tags.size);
+      ranked.push({b,score,similar,match,reading,documented});
     }
     ranked.sort((x,y)=>y.score-x.score);
     // Retain a shelf connection even when catalogue matches are stronger.
     const firstLocal=a.local&&ranked.find(r=>r.b.local);
     const picks=ranked.slice(0,a.local?5:2);
     if(firstLocal&&!picks.includes(firstLocal))picks.push(firstLocal);
-    for(const {b,score,similar} of picks){
+    for(const r of ranked)if((r.match||r.reading||r.documented)&&!picks.includes(r))picks.push(r);
+    for(const {b,score,similar,match} of picks){
       if(a.near.has(b))continue;
-      const why=[...a.tags].filter(([k])=>b.tags.has(k)).map(([,t])=>t.group+' · '+t.value);
-      if(similar)why.push('Ratings within 0.5');
-      if(a.type&&a.type===b.type)why.push(a.type);
-      const edge={source:a,target:b,score,why};
+      const evidence=[...a.tags].filter(([k])=>b.tags.has(k)).map(([,t])=>({
+        label:t.group+' · '+t.value,points:t.points,frequency:t.frequency
+      }));
+      if(similar)evidence.push({label:'Ratings within 0.5',points:1});
+      if(a.type&&a.type!=='Unknown'&&a.type===b.type)evidence.push({label:'Format · '+a.type,points:.25});
+      evidence.sort((x,y)=>y.points-x.points);
+      const why=evidence.map(t=>t.label);
+      const context=Math.round(100*score/(score+5));
+      const strength=match?17*match.shared.length+Math.round(context*.15):context;
+      const edge={source:a,target:b,score,why,evidence,strength,context,match,
+        features:a.tags.size+b.tags.size,pool:nodes.length,width:.3+5*(strength/100)**2};
       links.push(edge);a.near.set(b,edge);b.near.set(a,edge);
     }
+  }
+  // Curated relationships survive the automatic top-neighbour cut.
+  const byId=new Map(nodes.filter(n=>n.id).map(n=>[n.id,n]));
+  for(const h of historyLinks){
+    const a=byId.get(h.from),b=byId.get(h.to);
+    if(!a||!b)continue;
+    let edge=a.near.get(b);
+    if(!edge){
+      edge={source:a,target:b,score:4,why:[],evidence:[],width:h.kind==='Influence'?2.8:1.5};
+      links.push(edge);a.near.set(b,edge);b.near.set(a,edge);
+    }
+    if(h.kind==='Influence'&&!h.refs.some(ref=>ref?.[1]?.startsWith('https://')))continue;
+    edge.history={...h,from:a.title,to:b.title};
+    edge.why.unshift(h.kind+' · '+h.note);
   }
   for(const n of nodes)n.r=3+Math.min(8,n.near.size*.55)+(n.local?1.5:0);
   return {nodes,links};

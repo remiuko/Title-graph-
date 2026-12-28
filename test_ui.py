@@ -9,8 +9,8 @@ with sync_playwright() as pw:
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.set_default_timeout(30000)
   p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8000/')
-  assert '750 titles' in p.inner_text('#stats')
-  for fmt,count in [('Manhwa',420),('Manga',330),('All',860),('Both',750)]:
+  assert '1236 titles' in p.inner_text('#stats')
+  for fmt,count in [('Manhwa',520),('Manga',716),('All',1346),('Both',1236)]:
    p.select_option('#format',fmt)
    assert str(count)+' titles' in p.inner_text('#stats')
   p.wait_for_timeout(2100)
@@ -20,7 +20,7 @@ with sync_playwright() as pw:
   assert p.input_value('#repulsion')=='100'
   p.click('#hideForces')
   p.click('#dashboard')
-  assert p.inner_text('#totals').startswith('750 titles')
+  assert p.inner_text('#totals').startswith('1236 titles')
   for sort in ['most','least']:
    p.select_option('#sort',sort)
    counts=list(map(int,p.locator('#ranking b').all_text_contents()))
@@ -34,14 +34,14 @@ with sync_playwright() as pw:
   p.fill('input','Berserk')
   p.press('input','Enter')
   assert p.inner_text('aside strong')=='Berserk'
-  p.locator('aside summary').first.tap()
+  p.locator('aside summary[style]').first.tap()
   assert 'features' in p.inner_text('aside details[open]')
   p.select_option('aside select',label='Direct links')
   p.select_option('aside select',label='Within two steps')
   p.select_option('aside select',label='Whole graph')
   p.locator('aside button').nth(1).tap()
   assert p.inner_text('aside strong')!='Berserk'
-  p.locator('aside summary').first.tap()
+  p.locator('aside summary[style]').first.tap()
   assert 'features' in p.inner_text('aside details[open]')
   p.locator('#colour').tap()
   p.locator('#levels button').first.tap()

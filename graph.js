@@ -1,12 +1,14 @@
-import {anchors} from './mechanics.js?v=6';
 import {receiveShelf,personalGraph} from './personal.js?v=5';
-import {createEngine,communities} from './network.js?v=6';
-import catalogue from './catalogue.js?v=3';
+import {createEngine,communities} from './network.js?v=7';
+import catalogue from './library.js?v=7';
+import {meta} from './records.js?v=7';
+import {orderLinks} from './connections.js?v=7';
 
 import {forceSimulation,forceLink,forceManyBody,forceX,forceY,forceCollide} from './force.js';
 const $=s=>document.querySelector(s),canvas=$('canvas'),ctx=canvas.getContext('2d'),panel=$('aside');
 const colours=['#fd705f','#44d3e4','#c88aff','#78db87','#ffac54','#6699ff','#f4dc58','#f279bc','#60bda2','#9dd6ff','#ff947d','#bccc64','#e8acda','#9986f7','#efba83'];
 
+let tracker;
 let rows=[],nodes=[],links=[],sim,selected,hover,colour=true;
 let w,h,scale=1,x=0,y=0,frame=0;
 let visible=null,target=0,anchor;
@@ -18,15 +20,16 @@ function build(){
   const filter=$('#format').value;
   const subset=catalogue.filter(([, , ,type])=>filter==='All'||type===filter||
     (filter==='Both'&&['Manhwa','Manga'].includes(type)));
-  const personal=filter==='Mine'||filter==='Linked';
-  if(personal&&!rows.length){
+  const personal=['Mine','Linked','Backlog'].includes(filter);
+  const shelf=filter==='Backlog'?rows.filter(r=>r.backlog):rows;
+  if(personal&&!shelf.length){
     nodes=[];links=[];
     $('#empty').hidden=false;
-    $('#empty').textContent='Open “My titles + links” from Constellation in Clean Tracker on the device that holds your library.';
+    $('#empty').textContent=filter==='Backlog'?'Your backlog is empty.':'Open “My titles + links” from Title Graph in Clean Tracker on the device that holds your library.';
     $('#stats').textContent='No shelf connected';
     schedule();return;
   }
-  ({nodes,links}=personal?personalGraph(createEngine(catalogue),rows,filter==='Linked'):createEngine(subset)());
+  ({nodes,links}=personal?personalGraph(createEngine(catalogue),shelf,filter==='Linked'):createEngine(subset)());
   const hubs=[...nodes].sort((a,b)=>b.near.size-a.near.size);
   for(const [rank,n] of hubs.entries()){
     n.hub=rank<10&&n.near.size>=6;
@@ -53,7 +56,7 @@ function build(){
     }
   }
   $('#stats').textContent=nodes.length+' titles · '+links.length+' links';
-  if(personal)$('#stats').textContent=rows.length+' personal · '+(nodes.length-rows.length)+' related · '+links.length+' links';
+  if(personal)$('#stats').textContent=shelf.length+' personal · '+(nodes.length-rows.length)+' related · '+links.length+' links';
   $('#empty').hidden=!!nodes.length;
   // Virtual coordinates keep the layout stable through resize and fullscreen.
   sim=forceSimulation(nodes).force('links',forceLink(links))
@@ -117,11 +120,11 @@ function paint(){
     if(visible&&(!visible.has(a)||!visible.has(b)))return;
     ctx.strokeStyle=on?'#a286ff':colour?tint(a):'#bec0cc';
     ctx.globalAlpha=on?.98:active?.018:colour?.24:.14;
-    if(l.history&&!l.evidence.length)ctx.setLineDash([4,4]);
+    if(!l.evidence.length)ctx.setLineDash([4,4]);
     ctx.lineWidth=on?l.width+.5:l.width;ctx.beginPath();ctx.moveTo(a.px,a.py);
     const k=colour?.12:.035;
     ctx.quadraticCurveTo((a.px+b.px)/2+k*(b.py-a.py),(a.py+b.py)/2-k*(b.px-a.px),b.px,b.py);ctx.stroke();
-    if(l.history&&!l.evidence.length)ctx.setLineDash([]);
+    if(!l.evidence.length)ctx.setLineDash([]);
   }
   for(const l of links)edge(l.source,l.target,false,l);
   if(active)for(const b of active.near.keys())edge(active,b,true,active.near.get(b));
@@ -181,9 +184,18 @@ function select(n,centre=true,filtered=null){
   const close=item(panel,'button','×');close.ariaLabel='Clear selection';close.onclick=clear;
   item(panel,'strong',n.title);
   item(panel,'small',(n.local?'Personal · ':'')+n.type+' · '+n.near.size+' links');
-  if(n.id){
+  if(tracker&&n.local){
+    const open=item(panel,'button','Open in Clean Tracker');
+    open.onclick=()=>tracker.postMessage({open:n.shelfIndex});
+  }
+  if(n.id>0){
   const link=item(panel,'a','View on MyAnimeList ↗');
   link.href='https://myanimelist.net/manga/'+n.id;link.target='_blank';link.rel='noopener noreferrer';
+  }
+  if(meta[n.id]?.url||meta[n.id]?.md){
+    const a=item(panel,'a',meta[n.id].url?'Naver Series ↗':'MangaDex ↗');
+    a.href=meta[n.id].url||'https://mangadex.org/title/'+meta[n.id].md;
+    a.target='_blank';a.rel='noopener noreferrer';
   }
   if(n.id===121496)item(panel,'small','Compare five mechanics across these titles. This is a reference point, not a claim of origin.');
   if(!n.near.size)item(panel,'small','No supported links in this view. Try a broader selection.');
@@ -201,9 +213,20 @@ function select(n,centre=true,filtered=null){
     const all=item(panel,'button','Showing '+filtered.length+' matches · Show all links');
     all.onclick=()=>select(n,false);
   }
-  for(const [other,l] of (filtered||[...n.near]).sort((a,b)=>Number(!!b[1].history)-Number(!!a[1].history)||(b[1].strength||0)-(a[1].strength||0))){
+  for(const [other,l] of (filtered||[...n.near]).sort((a,b)=>orderLinks(a[1],b[1]))){
     const btn=item(panel,'button',other.title+' · '+(other.local?'Personal':other.type));
     btn.onclick=()=>select(other);
+    for(const f of l.facts||[]){
+      const line=item(panel,'details','');
+      const direction=f.kind==='Timeline'||f.kind==='Assistant';
+      item(line,'summary',f.tier+' · '+(f.kind==='World'?'Shared universe':f.kind==='Timeline'?'Series order':f.kind)+(f.note.includes(' · ')?' · '+f.note.split(' · ')[0]:'')+(direction?' · '+(n.title===f.from?'later work':'earlier work'):''));
+      item(line,'small',f.from+(direction?' → ':' / ')+f.to);
+      item(line,'p',f.note);
+      for(const [i,[name,url]] of f.refs.entries()){
+        const link=item(line,'a',name+(f.refs.length>1?' · '+(i+1):'')+' ↗');
+        link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+      }
+    }
     if(l.history){
       const h=l.history;
       item(panel,'small',h.kind+' · '+h.from+(h.kind==='Influence'?' → ':' / ')+h.to);
@@ -226,6 +249,7 @@ function select(n,centre=true,filtered=null){
     const details=item(panel,'details','');
     const summary=item(details,'summary',l.strength+'/100 · Why this link?');
     summary.style.setProperty('--thickness',l.width+'px');
+    if(l.weak)item(details,'small','Light overlap · 45% of the general score.');
     if(l.match)item(details,'small',l.match.shared.length+' × 17 for shared mechanics + '+Math.round(l.context*.15)+' from the general score of '+l.context+'/100.');
     if(l.evidence.some(e=>/^(Art|Story|Characters|Power rules) ·/.test(e.label)))item(details,'small','Art and narrative observations are editorial comparisons, not creator statements.');
     for(const e of l.evidence){
@@ -244,7 +268,8 @@ const input=$('input'),results=$('#results');
 input.oninput=()=>{
   results.replaceChildren();
   const q=input.value.trim().toLowerCase();if(!q)return;
-  for(const n of nodes.filter(n=>[n.title,n.alias,...(anchors[n.id]?.slice(2)||[])].some(t=>t?.toLowerCase().includes(q))).slice(0,10)){
+  const match=n=>(n.names||[n.title]).some(t=>t.toLowerCase()===q)||n.title.toLowerCase()===q;
+  for(const n of nodes.filter(n=>[n.title,...(n.names||[])].some(t=>t.toLowerCase().includes(q))).sort((a,b)=>Number(match(b))-Number(match(a))).slice(0,10)){
     item(results,'button',n.title+' · '+(n.local?'Personal':n.type)).onclick=()=>select(n);
   }
   if(!results.childElementCount)item(results,'small','No matching titles');
@@ -311,7 +336,7 @@ const board=$('#board'),ranking=$('#ranking');
 function rank(){
   const signal=$('#signal').value,order=$('#sort').value,min=Number($('#minimum').value);
   const table=nodes.map(n=>{
-    const matches=[...n.near].filter(([,l])=>(!min||l.strength>=min)&&(signal==='Influence'?l.history?.kind==='Influence':!signal||l.why.some(w=>w.startsWith(signal+' · '))));
+    const matches=[...n.near].filter(([,l])=>(!min||l.strength>=min)&&(['Official','Catalogue','Community'].includes(signal)?l.facts?.some(f=>f.tier===signal):signal==='Continuity'?l.facts?.some(f=>['World','Timeline','Side story'].includes(f.kind)):signal==='Influence'?l.history?.kind==='Influence':!signal||l.why.some(w=>w.startsWith(signal+' · '))));
     return {n,matches,count:matches.length};
   }).filter(r=>(!min&&!signal)||r.count);
   table.sort((a,b)=>(order==='alpha'?0:order==='most'?b.count-a.count:a.count-b.count)||a.n.title.localeCompare(b.n.title));
@@ -366,13 +391,27 @@ onkeydown=e=>{
 };
 new ResizeObserver(resize).observe(canvas);
 resize();
-build();
-
-receiveShelf(snapshot=>{
-  rows=snapshot;
-  $('#format').value='Linked';
+const params=new URLSearchParams(location.search);
+function showShelf(snapshot){
+  rows=snapshot.map((r,shelfIndex)=>({...r,shelfIndex}));
+  $('#format').value=rows.length?'Linked':'Both';
+  $('#backlog').hidden=!rows.length;
   build();
-},()=>{
-  $('#format').value='Mine';
+}
+if(parent!==window&&params.has('embed')){
+  window.addEventListener('message',function attach(e){
+    if(e.source!==parent||e.origin!==location.origin||e.data?.type!=='tracker-graph-v1'||!e.ports[0])return;
+    window.removeEventListener('message',attach);
+    tracker=e.ports[0];
+    showShelf(e.data.rows);
+    tracker.postMessage({ready:true});
+  });
+}else if(location.hash.startsWith('#shelf=')){
+  receiveShelf(showShelf,()=>{ $('#format').value='Mine';build() });
+}else{
+  const initial=Number(params.get('title'));
+  if(initial)$('#format').value='All';
   build();
-});
+  const n=initial&&nodes.find(t=>t.id===initial);
+  if(n)select(n);
+}

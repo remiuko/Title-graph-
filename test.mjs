@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import catalogue from './catalogue.js';
+import catalogue from './library.js';
 import {createEngine,communities} from './network.js';
 const run=createEngine(catalogue);
 const {nodes,links}=run();
-assert.equal(nodes.length,860);
+assert.equal(nodes.length,catalogue.length);
 assert.equal(new Set(nodes.map(n=>n.id)).size,nodes.length);
 assert(communities(nodes,links)>1);
 for(const {source,target,why,score} of links){
@@ -12,7 +12,7 @@ for(const {source,target,why,score} of links){
 }
 for(const signal of ['Creator','Theme','Synopsis'])assert(links.some(l=>l.why.some(r=>r.startsWith(signal))));
 const shelf=[{title:'Shingeki no Kyojin',genres:[],good:['Plot']},{title:'Novel',genres:[],good:['Plot']},{title:'Other',genres:[],bad:['Plot']}];
-assert.equal(run(shelf).nodes.length,862);
+assert.equal(run(shelf).nodes.length,catalogue.length+2);
 assert.equal(run(shelf,false).links.length,1);
 assert.equal(createEngine()([],false).nodes.length,0);
 console.log(nodes.length,links.length);
@@ -24,7 +24,7 @@ assert(combined.links.every(l=>l.source.local||l.target.local));
 assert(combined.nodes.every(n=>n.local||[...n.near.keys()].every(b=>b.local)));
 assert.equal(personalGraph(run,snapshot,false).nodes.length,4);
 for(const l of [...links,...combined.links]){
-  if(!l.evidence.length){assert(l.history?.refs.length);continue}
+  if(!l.evidence.length){assert(l.history?.refs.length||l.facts?.length);continue}
   const raw=l.evidence.reduce((s,e)=>s+e.points,0)/Math.sqrt(l.features);
   assert(Math.abs(raw-l.score)<1e-8);
   assert.equal(Math.round(100*raw/(raw+5)),l.context);
@@ -45,3 +45,17 @@ for(const l of links.filter(l=>l.history?.kind==='Influence')){
   assert(l.history.refs.some(([,url])=>url.startsWith('https://')));
   assert(![l.source,l.target].includes(solo));
 }
+const pair=(a,b)=>nodes.find(n=>n.id===a).near.get(nodes.find(n=>n.id===b));
+const has=(a,b,kind)=>pair(a,b)?.facts?.some(f=>f.kind===kind);
+assert(has(146878,183811,'World'));
+assert(!has(146878,150088,'World'));
+assert(has(172750,174691,'World'));
+assert(has(172750,8586,'Artist'));
+assert(has(11,95210,'Assistant')&&has(11,95210,'Timeline'));
+assert(has(121496,147863,'Studio')&&!has(121496,147863,'World'));
+assert.deepEqual(pair(-5,149880).facts.map(f=>[f.kind,f.tier]),[['Writer','Official'],['World','Community']]);
+assert.equal(pair(149880,168980).facts.find(f=>f.kind==='Timeline').from,'Absolute Sword Sense');
+const sample=['Absolute Regression','Kingdom','Eternally Regressing Knight','The Legend of the Northern Blade','A Regressor’s Tale of Cultivation','The Shepherd Wizard','Murim Psychopath','Myst, Might, Mayhem','The Regressed Mercenary Has a Plan','Death God','Bad Born Blood','Absolute Dominion','Reborn Rich','Nano Machine','Log-in Murim','Return of Mount Hua Sect','Invincible Mumu'];
+const personal=run(sample.map(title=>({title,genres:[]})),false);
+assert(personal.nodes.every(n=>n.id&&n.near.size));
+for(const l of links)for(const f of l.facts||[])assert(f.refs.length&&f.refs.every(([,url])=>url.startsWith('https://')));

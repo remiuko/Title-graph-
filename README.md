@@ -1,18 +1,18 @@
 # Title Graph
 
-Open the [interactive graph](https://remiuko.github.io/Title-graph-/) or run `python -m http.server` locally. Search, hover, tap, drag, pinch and zoom. Select a connection to follow it. Clusters toggles weighted communities. The default view shows 750 manhwa and manga. Switch off Clusters for monochrome.
+Open the [interactive graph](https://remiuko.github.io/Title-graph-/) or run `python -m http.server` locally. Search, hover, tap, drag, pinch and zoom. Select a connection to follow it. Clusters toggles weighted communities. The default view shows 1,236 manhwa and manga. Switch off Clusters for monochrome.
 
-This standalone lab does not import tracker code or access library storage. The links are similarity suggestions, not evidence that two titles belong to a series. No account or API key is needed.
+This standalone lab does not import tracker code or access library storage. Similarity and sourced relationships are displayed separately. No account or API key is needed.
 
 ## Reuse
 
-Import `createEngine` and `communities` from network.js. Call `createEngine(catalogue)(shelf, includeCatalogue)` for fresh mutable layout nodes and links. Pass false to hide outside titles. Shelf entries have title and genres, with optional good and bad tag arrays, score, and lowercase synopsis terms. The catalogue tuple is MAL ID, display name, alternate name, format, genres, themes, creators, keywords. Names and aliases are approximate matches. Different editions may collide. No library writes are performed. Run `node test.mjs` to verify.
+Import `createEngine` and `communities` from network.js and the default catalogue from library.js. Call `createEngine(catalogue)(shelf, includeCatalogue)` for fresh mutable layout nodes and links. Pass false to hide outside titles. Shelf entries have title and genres, with optional good and bad tag arrays, score, and lowercase synopsis terms. The catalogue tuple is MAL ID, display name, alternate name, format, genres, themes, creators, keywords. Names and aliases are approximate matches. Different editions may collide. No library writes are performed. Run `node test.mjs` to verify.
 
 Creator, same-sentiment tag, theme, keyword and genre weights are 10, 5, 4, 2 and 1. We multiply by an inverse frequency factor and normalise by combined feature count. Format and rating proximity can boost an existing connection. Each catalogue title proposes two neighbours, and each shelf title proposes five plus a shelf match when available. Reciprocal edges merge. The inverted index scores all shared features. Expand a score for evidence and use the scoring guide for the formula. Community colours show the 15 largest groups of at least three titles after greedy modularity merging. The renderer uses D3 force simulation and draws on demand after settling.
 
 ## Sources
 
-build.py reads [Data/manga.csv](https://github.com/lengoctuong/Prj-Manga-Dataset_Programming4DS/tree/b09d5c315b5276341444ce29a0ac9b28ddf336ef/Data) from a historical MyAnimeList dataset. Run `python build.py /path/to/manga.csv`. The sample uses membership rank within format, with 420 manhwa, 330 manga, 70 light novels and 40 manhua. Only selected metadata and shared terms from a fixed vocabulary are bundled. Keywords can be ambiguous and credits or titles may be incomplete. Original listings are linked from each node.
+build.py reads [Data/manga.csv](https://github.com/lengoctuong/Prj-Manga-Dataset_Programming4DS/tree/b09d5c315b5276341444ce29a0ac9b28ddf336ef/Data) from a historical MyAnimeList dataset. Run `python build.py /path/to/manga.csv`. The original sample uses membership rank within format, with 420 manhwa, 330 manga, 70 light novels and 40 manhua. Only selected metadata and shared terms from a fixed vocabulary are bundled. Keywords can be ambiguous and credits or titles may be incomplete. Original listings are linked from each node.
 
 force.js bundles d3-force 3.0.1 via esbuild 0.28.2 with the simulation, link, many-body, collision and positional forces. See NOTICE.txt for licences.
 
@@ -25,3 +25,11 @@ Only history.js can supply a directed Influence record. The Dashboard filters th
 readings.js contains editorial comparisons for selected titles. mechanics.js tracks five premise features for Solo Leveling comparisons, each worth 17 points with up to 15 more from shared context. Automatic motifs require two sets of cues in both synopses. A lone genre or keyword cannot create a connection. No score establishes inspiration.
 
 For a temporary comparison, choose My titles + links in the tracker’s Constellation guide. personal.js receives a one-time same-origin snapshot over BroadcastChannel. Refresh to clear it. The independent graph also works without the tracker.
+
+## Catalogue extension
+
+records.js contains a local snapshot of additional works, aliases, AniList matches, role-specific credits and typed relationships. The source keys are MAL person IDs from the original CSV and MangaDex UUIDs from [MangaDex](https://api.mangadex.org/docs/). A negative title key is a local identifier for a title without a recorded MAL ID. The graph links back to the source entries. The extension adds 100 manhwa and 386 manga, including related works outside the original membership cut. The snapshot has gaps and is not a live catalogue sync.
+
+connections.js joins credits by source identifier and retains direct world, series, and side-story records independently of similarity. No transitive canon or influence is inferred. A catalogue order can describe a change of cast or continuity. A writer credit may include an adaptation or original-story credit. Source levels apply per claim. Official refers to publishers and creators, Catalogue includes secondary records, and Community covers fan notes. The Invincible Mumu timeline is a community note even though the author is confirmed.
+
+Run `node export-tracker.mjs > ../tracker-focal/assets/title-links.json` for the read-only title-page index. Embedded mode uses a same-origin message port, accepts a snapshot only from its parent and can request navigation only by the supplied shelf position. The tracker owns navigation and storage. The standalone version also works without a parent.

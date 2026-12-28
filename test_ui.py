@@ -1,0 +1,33 @@
+from shutil import which
+from playwright.sync_api import sync_playwright
+import sys
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=which('chromium'),args=['--no-sandbox'])
+ for width in [1100,375]:
+  p=b.new_page(viewport={'width':width,'height':760},has_touch=True)
+  errors=[]
+  p.on('pageerror',lambda e:errors.append(str(e)))
+  p.set_default_timeout(30000)
+  p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8000/')
+  assert '500 titles' in p.inner_text('#stats')
+  p.wait_for_timeout(2100)
+  p.fill('input','Berserk')
+  p.press('input','Enter')
+  assert p.inner_text('aside strong')=='Berserk'
+  p.locator('aside button').nth(1).tap()
+  assert p.inner_text('aside strong')!='Berserk'
+  p.locator('#colour').tap()
+  p.locator('#zoom button').first.tap()
+  p.locator('#zoom button').last.tap()
+  assert p.is_hidden('aside')
+  assert p.evaluate('document.body.scrollWidth<=innerWidth')
+  p.locator('#help').tap()
+  p.locator('#done').tap()
+  c=p.context.new_cdp_session(p)
+  for kind,d in [('touchStart',20),('touchMove',60),('touchEnd',0)]:
+   c.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'x':width/2+i*d,'y':320,'id':i+2} for i in [-1,1]] if d else []})
+  p.mouse.move(140,250);p.mouse.down();p.mouse.move(180,300,steps=5);p.mouse.up()
+  p.wait_for_timeout(200)
+  assert not errors,errors
+  print(width,'passed')
+  p.close()

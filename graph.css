@@ -141,3 +141,21 @@ main:not(.split) .note-bar{top:-14px;margin-top:-14px}
 .note-bar div{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#aaa8ba;font-size:12px}
 .note-bar span:before{flex:none}
 aside{scroll-padding-top:60px}
+
+/* A quiet frame for the graph, with stronger contrast reserved for focus. */
+body{background:#1e1e1e}
+header,footer{background:#191919;color:#c1c1c4;gap:9px}
+header{border-bottom:1px solid #ffffff0d}
+footer{border-top:1px solid #ffffff0d}
+header h1{font-weight:550;font-size:15px;letter-spacing:-.25px;color:#d9d9dc}
+header input,#format,header button,#dashboard,#curated,#zoom button{
+ background:#242424;border:1px solid #ffffff0d;border-radius:6px;color:#c4c4c7
+}
+header input,#format,header button{padding-block:7px}
+#zoom{background:#242424bf;border:1px solid #ffffff10;border-radius:9px;padding:3px}
+#zoom button{background:transparent;border-color:transparent;color:#aaaab0}
+#spatial[aria-pressed=true],#curated[aria-pressed=true],#colour[aria-pressed=true]{background:#312e36;color:#d3cadf;border-color:#ffffff0d}
+#zoom button:hover,header button:hover,#dashboard:hover,#curated:hover{background:#353537;color:#eee}
+#hint,#tip{background:#262628ef;color:#ceced2;border:1px solid #ffffff10}
+@media(max-width:600px){header,footer{gap:4px}header h1{font-size:14px}}
+#physics svg{vertical-align:middle;width:18px;height:18px}

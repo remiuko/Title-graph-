@@ -159,3 +159,11 @@ header input,#format,header button{padding-block:7px}
 #hint,#tip{background:#262628ef;color:#ceced2;border:1px solid #ffffff10}
 @media(max-width:600px){header,footer{gap:4px}header h1{font-size:14px}}
 #physics svg{vertical-align:middle;width:18px;height:18px}
+.link-key{position:absolute;bottom:14px;left:14px;display:flex;align-items:center;gap:5px;background:#18181bea;color:#bbbac5;font:11px system-ui;padding:8px 11px;border-radius:10px;pointer-events:none}
+.link-key i,.connection b:before{display:inline-block;width:19px;border-radius:6px;background:#b4aaca}
+.link-key i:nth-child(1){height:1px;opacity:.32}
+.link-key i:nth-child(2){height:1px;opacity:.8}
+.link-key i:nth-child(3){height:2px}
+.link-key i:nth-child(4){height:4px;background:linear-gradient(#a693d9,#f3ebff,#a693d9);box-shadow:0 0 6px #bda1ff70}
+.connection b:before{content:"";height:max(1px,var(--strand));margin-right:6px;vertical-align:middle;opacity:clamp(.38,calc(var(--strand) / 3px),1)}
+@media(max-width:600px){.link-key{left:6px;bottom:6px;gap:3px;padding:5px 7px}.link-key i{width:13px}}

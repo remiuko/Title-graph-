@@ -1,3 +1,5 @@
+import {emphasis,lineWeight} from './link-style.js?v=1';
+const weights=new WeakMap();
 import {curate} from './curate.js?v=12';
 import {receiveShelf,personalGraph} from './personal.js?v=5';
 import {createEngine,communities} from './network.js?v=12';
@@ -74,6 +76,7 @@ function build(){
     n.r=3+Math.min(6.4,.26*n.near.size);
   }
   $('#personalOnly').checked=personal;
+  for(const l of links)weights.set(l,emphasis(l));
   const groups=communities(nodes,links);
   // Compress the middle and let smaller communities sit farther out.
   const radius=12*Math.sqrt(nodes.length);
@@ -152,11 +155,6 @@ function resize(){
   if(selected)focusNode(selected);else fit();
 }
 function tint(n){return colour?muted[n.cluster]||'#b7b7b9':'#b9b9bb'}
-function lineWeight(l){
-  // Source-only links retain their provenance weight without inventing a score.
-  if(!l.evidence.length)return l.width<=.6?.38:l.width;
-  return l.weak?.38:.42+3.4*(l.strength/100)**2;
-}
 function paint(){
   frame=0;
   if(flight){
@@ -194,40 +192,52 @@ function paint(){
     n.size=nodeSize*Math.max(1.45,Math.sqrt(scale)*n.r*perspective);
     if(visible)n.size=Math.min(n.size,5.4*nodeSize*perspective);
   }
-  // Draw the same uninterrupted path for the fine core and its soft outer light.
-  function segment(path,a,b){
+  // A slight bow separates overlapping chords. Keep endpoints exact in
+  // screen space during both flat panning and perspective rotation.
+  function segment(path,a,b,t){
+    const dx=b.px-a.px,dy=b.py-a.py;
+    const bend=Math.min(.105-.07*t,26/Math.max(1,Math.abs(dx),Math.abs(dy)));
     path.moveTo(a.px,a.py);
-    path.lineTo(b.px,b.py);
+    path.quadraticCurveTo((a.px+b.px)/2-dy*bend,(a.py+b.py)/2+dx*bend,b.px,b.py);
   }
-  function stroke(path,ink,width,on){
-    const glow=Math.min(1,Math.max(0,(width-.55)/2));
+  const strokeScale=Math.min(1.25,Math.max(.65,Math.sqrt(scale)));
+  function stroke(path,t,on){
+    const strong=t*t,dim=!!(route||active)&&!on;
+    const width=on?.34+4.8*t**1.85:(.34+2.35*t**1.85)*strokeScale;
+    const alpha=dim?.035+.065*t:on?.44+.5*t:.25+.32*strong;
+    const ink=colour?(on?'#bba4ff':t>.6?'#b2accf':'#aaaab8'):'#c2c2c6';
     ctx.strokeStyle=ink;
-    if(glow&&on){
-      ctx.globalAlpha=.09*glow;
-      ctx.lineWidth=width+3*glow;
+    if(t>.52&&!dim){
+      ctx.globalAlpha=(on?.22:.09)*strong;
+      ctx.lineWidth=width+(on?8:4)*strong;
       ctx.stroke(path);
     }
-    ctx.globalAlpha=on?.5+.28*glow:active?.038:.13+.022*glow;
-    ctx.lineWidth=on?width*.88:.38+width*.25;
+    ctx.globalAlpha=alpha;
+    ctx.lineWidth=width;
     ctx.stroke(path);
+    if(t>.62&&!dim){
+      ctx.strokeStyle=colour?'#f2eaff':'#fff';
+      ctx.globalAlpha=alpha*t*.85;
+      ctx.lineWidth=width*.28;
+      ctx.stroke(path);
+    }
   }
   function edge(l){
     if(visible&&(!visible.has(l.source)||!visible.has(l.target)))return;
-    const path=new Path2D();
-    segment(path,l.source,l.target);
-    stroke(path,'#b1a3d5',lineWeight(l),true);
+    const path=new Path2D(),t=weights.get(l)??emphasis(l);
+    segment(path,l.source,l.target,t);
+    stroke(path,t,true);
   }
-  const batches=new Map();
+  // Batch the background by visual weight, weakest first.
+  const batches=[];
   for(const l of links){
     const {source:a,target:b}=l;
     if(visible&&(!visible.has(a)||!visible.has(b)))continue;
     if(active&&!route&&(active===a||active===b))continue;
-    const width=Math.round(lineWeight(l)*5)/5;
-    const ink='#a7a7af',key=ink+width;
-    if(!batches.has(key))batches.set(key,{ink,width,path:new Path2D()});
-    segment(batches.get(key).path,a,b);
+    const t=weights.get(l)??emphasis(l),bucket=Math.round(t*16);
+    segment(batches[bucket]??=new Path2D(),a,b,t);
   }
-  for(const {ink,width,path} of batches.values())stroke(path,ink,width,false);
+  batches.forEach((path,i)=>stroke(path,i/16,false));
   if(route){
     for(let i=1;i<route.length;i++){
       const a=route[i-1],b=route[i];
@@ -405,6 +415,7 @@ function select(n,centre=true,filtered=null){
     const card=item(panel,'article','');
     const btn=item(card,'button','');
     btn.className='connection';
+    btn.style.setProperty('--strand',lineWeight(l)+'px');
     item(btn,'span',other.title);
     item(btn,'b',l.strength!=null?l.strength+'/100':l.facts?.[0]?.tier||l.history?.kind||'Source');
     const body=item(card,'div','');

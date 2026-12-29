@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>Title Graph</title><link rel="stylesheet" href="graph.css?v=11"></head>
+<link rel="icon" href="data:,"><title>Title Graph</title><link rel="stylesheet" href="graph.css?v=12"></head>
 <body>
 <header><h1>Title Graph</h1><div class="search"><input type="search" aria-label="Find a title" placeholder="Find a title…" autocomplete="off"><div id="results"></div></div>
 <select id="format" aria-label="Title format"><option value="Both">Manhwa + Manga</option><option value="Mine">Personal titles</option><option value="Linked">Personal + links</option><option hidden id="backlog" value="Backlog">My backlog</option><option>Manhwa</option><option>Manga</option><option value="All">All formats</option><option>Manhua</option><option>Light Novel</option></select>
 <button id="colour" aria-pressed="true">Clusters</button></header>
 <main>
-<div id="stage"><div id="tip" hidden></div><canvas aria-label="Title graph. Search above to select a title."></canvas></div>
+<div id="stage"><div class="link-key">Weak <i></i><i></i><i></i><i></i> Strong</div><div id="tip" hidden></div><canvas aria-label="Title graph. Search above to select a title."></canvas></div>
 <section hidden id="controls"><button id="hideForces" aria-label="Close forces">×</button><strong>Graph forces</strong>
 <label>Centre pull<input id="centre" type="range" min="20" max="200" value="100"><output>100%</output></label>
 <label>Repulsion<input id="repulsion" type="range" min="10" max="250" value="100"><output>100%</output></label>
@@ -24,7 +24,7 @@
 <p>Larger dots have more links. Zoom in for labels or hover over a title to trace its neighbours. Switch off Clusters for a monochrome view. Grey marks smaller groups. Outside titles come from MyAnimeList, MangaDex and selected publishers and stay out of your library.</p>
 <p>Clean Tracker opens a temporary snapshot of your shelves. Outlined dots are yours. Personal titles compares your own shelf. Personal + links also shows direct catalogue matches. Close the graph to discard the snapshot.</p><h3>Why lines vary</h3>
 <p>Thin lines indicate weaker overlap. Thick solid lines indicate greater similarity. Only a sourced Influence arrow makes a claim about inspiration. Tap a title and expand a connection for the breakdown. Scores rank similarity and do not represent probabilities.</p>
-<p>Source-only connections use evidence tiers for line weight. Strong links have a soft glow when highlighted. Official links use publisher or creator evidence. Catalogue links use metadata or secondary references. Community notes rank last and may describe unconfirmed timelines. Shared staff, martial sects or studios alone never establish continuity. Influence indicates reported creative influence. Earlier example and comparison do not claim influence.</p>
+<p>For source-only connections the source tier sets the main weight. A timeline or shared world gets a stronger stroke than a shared studio. Multiple distinct types of evidence add a small emphasis within that tier. These lines have no similarity score. Strong links have a soft glow when highlighted. Official links use publisher or creator evidence. Catalogue links use metadata or secondary references. Community notes rank last and may describe unconfirmed timelines. Shared staff, martial sects or studios alone never establish continuity. Influence indicates reported creative influence. Earlier example and comparison do not claim influence.</p>
 <p>For curated Solo Leveling comparisons, each shared mechanic adds 17 points. The remaining 15 come from the general score scaled to 15%. The five axes are systems, Earth gates, hunter ranks, dungeon runs and level growth. Missing tags mean unconfirmed, not absent.</p>
 <p>A light match based on two specific details, or a detail plus a theme and keyword, receives 45% of the general score. Each shared creator earns 10 points, same-sentiment review tag 5, theme, mechanic or editorial comparison 4, story motif 3, synopsis keyword 2 and genre 1. Multiply each by 1 + 0.35 × ln(pool size ÷ titles with that feature). Matching format adds 0.25 and ratings within half a point add 1. Neither bonus creates a link.</p>
 <p>Divide the total by the square root of the combined feature count to limit the advantage of long tag lists. For this adjusted value S, the displayed score is 100 × S ÷ (S + 5), rounded. Scores depend on the comparison pool. Personal + links scores against the full catalogue and shelf before hiding unrelated titles.</p>
@@ -44,4 +44,4 @@
 <select id="minimum" aria-label="Minimum link score"><option value="0">Any strength</option><option value="35">35+ points</option><option value="50">50+ points</option><option value="65">65+ points</option></select>
 <label hidden><input type="checkbox" id="personalOnly"> Rank personal titles only</label><small id="count" aria-live="polite"></small><div id="ranking"></div>
 </dialog>
-<script type="module" src="graph.js?v=12"></script></body></html>
+<script type="module" src="graph.js?v=13"></script></body></html>

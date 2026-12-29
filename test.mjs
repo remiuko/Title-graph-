@@ -99,3 +99,9 @@ assert.deepEqual(scoped.nodes.filter(n=>n.local).map(n=>n.title),mixed.map(n=>n.
 const ids=new Set(mixed.map(run.catalogueId).filter(id=>id!=null));
 assert(curate(run(),{personalIds:ids}).nodes.some(n=>n.title==='True Beauty'));
 assert.equal(run.catalogueId({title:'Return of Mount Hua Sect'}),run.catalogueId({title:'Return of the Blossoming Blade'}));
+import {lineWeight} from './link-style.js'
+const widths=[10,25,45,65,85].map(strength=>lineWeight({strength,evidence:[{}]}))
+assert(widths.every((w,i)=>!i||w>widths[i-1]))
+assert(widths.at(-1)>10*widths[0])
+const tierWidth=tier=>lineWeight({facts:[{kind:'World',tier}],evidence:[]})
+assert(tierWidth('Official')>tierWidth('Catalogue')&&tierWidth('Catalogue')>tierWidth('Community'))

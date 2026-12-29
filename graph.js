@@ -1,6 +1,6 @@
-import {curate} from './curate.js?v=9';
+import {curate} from './curate.js?v=12';
 import {receiveShelf,personalGraph} from './personal.js?v=5';
-import {createEngine,communities} from './network.js?v=7';
+import {createEngine,communities} from './network.js?v=12';
 import catalogue from './library.js?v=7';
 import {meta} from './records.js?v=7';
 import {orderLinks} from './connections.js?v=7';
@@ -51,7 +51,7 @@ function build(){
   const subset=catalogue.filter(([, , ,type])=>filter==='All'||type===filter||
     (filter==='Both'&&['Manhwa','Manga'].includes(type)));
   const personal=['Mine','Linked','Backlog'].includes(filter);
-  const canTrim=['Both','Manga','Manhwa'].includes(filter);
+  const canTrim=['Both','Manga','Manhwa','Linked'].includes(filter);
   $('#curated').hidden=!canTrim;
   const shelf=filter==='Backlog'?rows.filter(r=>r.backlog):rows;
   if(personal&&!shelf.length){
@@ -61,8 +61,13 @@ function build(){
     $('#stats').textContent='No shelf connected';
     schedule();return;
   }
-  ({nodes,links}=personal?personalGraph(createEngine(catalogue),shelf,filter==='Linked'):createEngine(subset)());
-  if(canTrim&&curated)({nodes,links}=curate({nodes,links}));
+  const engine=createEngine(personal?catalogue:subset);
+  const linked=filter==='Linked';
+  ({nodes,links}=personal?personalGraph(engine,shelf,linked):engine());
+  if(canTrim&&curated){
+    const personalIds=new Set(rows.map(engine.catalogueId).filter(id=>id!=null));
+    ({nodes,links}=curate({nodes,links},{personalIds,linked}));
+  }
   const hubs=[...nodes].sort((a,b)=>b.near.size-a.near.size);
   for(const [rank,n] of hubs.entries()){
     n.hub=rank<10&&n.near.size>=6;

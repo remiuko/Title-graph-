@@ -10,7 +10,7 @@ with sync_playwright() as pw:
   p.set_default_timeout(30000)
   p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8000/')
   p.wait_for_function("document.querySelector('#stats').textContent.includes('titles')")
-  assert 400<int(p.inner_text('#stats').split()[0])<900
+  assert 300<int(p.inner_text('#stats').split()[0])<500
   p.fill('input','Solo Leveling')
   p.press('input','Enter')
   assert p.is_visible('.editor textarea') and p.input_value('aside select')=='Direct links'

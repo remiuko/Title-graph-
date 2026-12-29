@@ -19,11 +19,14 @@ for(const b of books){
   }
 }
 const vocabulary=new Set(books.flatMap(b=>b.terms));
+function resolve(r){
+  const key=normal(r.title);
+  return ani.get(+r.al)||lookup.get(key)||aliases.get(key);
+}
 function network(shelf=[],discover=true){
   const used=new Set();
   const nodes=shelf.map(r=>{
-    const key=normal(r.title);
-    const b=ani.get(+r.al)||lookup.get(key)||aliases.get(key);
+    const b=resolve(r);
     if(b)used.add(b.id);
     return {...b,...r,local:true,genres:[...r.genres,...(b?.genres||[])],
       terms:[...(b?.terms||[]),...(r.terms||[]).filter(w=>vocabulary.has(w))]};
@@ -134,6 +137,7 @@ function network(shelf=[],discover=true){
   return {nodes,links};
 }
 
+network.catalogueId=row=>resolve(row)?.id;
 return network;
 }
 

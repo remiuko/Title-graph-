@@ -79,7 +79,7 @@ assert(Math.abs(point.depth-originalDepth)<1e-8);
 import {curate} from './curate.js';
 const overview=curate(createEngine(catalogue.filter(row=>['Manga','Manhwa'].includes(row[3])))());
 const kept=new Set(overview.nodes);
-assert(kept.size<900&&kept.size>400);
+assert(kept.size<500&&kept.size>300);
 for(const n of kept){
   assert.equal(overview.nodes[n.index],n);
   for(const [other,l] of n.near)assert(kept.has(other)&&other.near.get(n)===l);
@@ -88,3 +88,14 @@ assert.equal(overview.links.length*2,overview.nodes.reduce((s,n)=>s+n.near.size,
 assert(overview.nodes.filter(n=>n.authors.includes('Mi Ri Hwang')).length<=3);
 for(const title of ['Solo Leveling','Berserk','Gosu','Invincible Mumu','Yongbi the Invincible'])assert(overview.nodes.some(n=>n.title===title),title);
 assert(!overview.nodes.some(n=>n.title.includes('Nagatoro: Comic Anthology')));
+
+const titles=new Set(overview.nodes.map(n=>n.title));
+for(const title of ['Reborn Rich','Solo Leveling: Ragnarok','The Breaker: New Waves','Kengan Omega','Hajime no Ippo'])assert(titles.has(title),title);
+for(const title of ['True Beauty','Full House II','Death Note Short Stories','Goblin Slayer: Brand New Day','Deku & Bakugou: Rising','My Dress-Up Darling'])assert(!titles.has(title),title);
+for(const n of personal.nodes)assert(overview.nodes.some(b=>n.id===b.id),n.title);
+const mixed=['True Beauty','Unlisted personal work','Berserk'].map(title=>({title,genres:[]}));
+const scoped=curate(personalGraph(run,mixed,true),{linked:true});
+assert.deepEqual(scoped.nodes.filter(n=>n.local).map(n=>n.title),mixed.map(n=>n.title));
+const ids=new Set(mixed.map(run.catalogueId).filter(id=>id!=null));
+assert(curate(run(),{personalIds:ids}).nodes.some(n=>n.title==='True Beauty'));
+assert.equal(run.catalogueId({title:'Return of Mount Hua Sect'}),run.catalogueId({title:'Return of the Blossoming Blade'}));

@@ -1,3 +1,4 @@
+import {curate} from './curate.js?v=9';
 import {receiveShelf,personalGraph} from './personal.js?v=5';
 import {createEngine,communities} from './network.js?v=7';
 import catalogue from './library.js?v=7';
@@ -9,6 +10,7 @@ import {camera,shortestPath} from './explore.js?v=8';
 const $=s=>document.querySelector(s),canvas=$('canvas'),ctx=canvas.getContext('2d'),panel=$('aside');
 const colours=['#fd705f','#44d3e4','#c88aff','#78db87','#ffac54','#6699ff','#f4dc58','#f279bc','#60bda2','#9dd6ff','#ff947d','#bccc64','#e8acda','#9986f7','#efba83'];
 
+let curated=true,split=false;
 let tracker,searchIndex,routeStart,route,view,hintTimer,flight;
 let spatial=false,yaw=0,pitch=0,distanceToCamera=900,nodeSize=1;
 const pivot={x:0,y:0,z:0};
@@ -42,6 +44,8 @@ function build(){
   const subset=catalogue.filter(([, , ,type])=>filter==='All'||type===filter||
     (filter==='Both'&&['Manhwa','Manga'].includes(type)));
   const personal=['Mine','Linked','Backlog'].includes(filter);
+  const canTrim=['Both','Manga','Manhwa'].includes(filter);
+  $('#curated').hidden=!canTrim;
   const shelf=filter==='Backlog'?rows.filter(r=>r.backlog):rows;
   if(personal&&!shelf.length){
     nodes=[];links=[];
@@ -51,6 +55,7 @@ function build(){
     schedule();return;
   }
   ({nodes,links}=personal?personalGraph(createEngine(catalogue),shelf,filter==='Linked'):createEngine(subset)());
+  if(canTrim&&curated)({nodes,links}=curate({nodes,links}));
   const hubs=[...nodes].sort((a,b)=>b.near.size-a.near.size);
   for(const [rank,n] of hubs.entries()){
     n.hub=rank<10&&n.near.size>=6;
@@ -79,7 +84,7 @@ function build(){
     }
   }
   $('#stats').textContent=nodes.length+' titles · '+links.length+' links';
-  if(personal)$('#stats').textContent=shelf.length+' personal · '+(nodes.length-rows.length)+' related · '+links.length+' links';
+  if(personal)$('#stats').textContent=shelf.length+' personal · '+(nodes.length-shelf.length)+' related · '+links.length+' links';
   $('#empty').hidden=!!nodes.length;
   // Virtual coordinates keep the layout stable through resize and fullscreen.
   sim=forceSimulation(nodes,spatial?3:2).force('z',spatial?forceZ(n=>n.cz):null).force('links',forceLink(links))
@@ -155,6 +160,13 @@ function paint(){
   }
   ctx.clearRect(0,0,w,h);
   const active=hover||selected;
+  const tip=$('#tip');
+  tip.hidden=!hover;
+  if(hover&&Number.isFinite(hover.px)){
+    tip.textContent=hover.title+' · '+hover.type+' · '+hover.near.size+' links';
+    tip.style.left=Math.min(w-tip.offsetWidth-6,Math.max(6,hover.px-tip.offsetWidth/2))+'px';
+    tip.style.top=Math.max(4,hover.py-tip.offsetHeight-20)+'px';
+  }
   if(spatial)view=camera(yaw,pitch,pivot,distanceToCamera);
   for(const n of nodes){
     if(spatial)view.project(n);
@@ -162,6 +174,7 @@ function paint(){
     n.py=h/2+y+(spatial?n.ry:n.y)*scale;
     n.fade=spatial?Math.min(1,Math.max(.24,1+n.depth*1.65/distanceToCamera)):1;
     n.size=Math.max(1.4,Math.sqrt(scale)*nodeSize*(spatial?(2+Math.sqrt(n.r-2)*2.15)*n.factor:n.r));
+    if(visible)n.size=Math.min(n.size,(3+Math.sqrt(n.r)*1.35)*nodeSize*(spatial?n.factor:1));
   }
   function edge(a,b,on,l){
     if(visible&&(!visible.has(a)||!visible.has(b)))return;
@@ -169,11 +182,30 @@ function paint(){
     ctx.globalAlpha=on?.98:active?.018:colour?.24:.14;
     if(!l.evidence.length)ctx.setLineDash([4,4]);
     ctx.lineWidth=on?l.width+.5:l.width;ctx.beginPath();ctx.moveTo(a.px,a.py);
-    const k=colour?.12:.035;
+    const k=spatial?0:colour?.12:.035;
     ctx.quadraticCurveTo((a.px+b.px)/2+k*(b.py-a.py),(a.py+b.py)/2-k*(b.px-a.px),b.px,b.py);ctx.stroke();
     if(!l.evidence.length)ctx.setLineDash([]);
   }
-  for(const l of links)edge(l.source,l.target,false,l);
+  if(spatial){
+    // Batch the projected segments by community, width and evidence style.
+    const batches=new Map();
+    for(const l of links){
+      const {source:a,target:b}=l;
+      if(visible&&(!visible.has(a)||!visible.has(b)))continue;
+      const width=Math.max(.4,Math.round(l.width*2)/2);
+      const ink=colour?tint(a):'#bec0cc', dashed=!l.evidence.length;
+      const key=ink+width+dashed;
+      if(!batches.has(key))batches.set(key,{ink,width,dashed,path:new Path2D()});
+      const {path}=batches.get(key);
+      path.moveTo(a.px,a.py);path.lineTo(b.px,b.py);
+    }
+    ctx.globalAlpha=active?.045:.32;
+    for(const {ink,width,dashed,path} of batches.values()){
+      ctx.strokeStyle=ink;ctx.lineWidth=width;
+      ctx.setLineDash(dashed?[4,4]:[]);ctx.stroke(path);
+    }
+    ctx.setLineDash([]);
+  }else for(const l of links)edge(l.source,l.target,false,l);
   if(route){
     for(let i=1;i<route.length;i++){
       const a=route[i-1],b=route[i];
@@ -186,13 +218,13 @@ function paint(){
     const lit=route||active===n||active?.near.has(n);
     ctx.globalAlpha=active&&!lit?(visible?.58:.17):lit?1:n.fade;
     if(n.px < -32 || n.py < -32 || n.px>w+32 || n.py>h+32)continue;
-    if(n===active||n.hub){
+    if(n===active||(!visible&&n.hub)){
       const glow=ctx.createRadialGradient(n.px,n.py,0,n.px,n.py,30);
       const halo=n===active?'#9c75ff':tint(n);
       glow.addColorStop(0,halo+'a0');glow.addColorStop(1,halo+'00');
       ctx.fillStyle=glow;ctx.fillRect(n.px-30,n.py-30,60,60);
     }
-    ctx.fillStyle=n===active?'#a482ff':lit?'#fff':tint(n);
+    ctx.fillStyle=n===active?'#a482ff':lit&&!(visible&&colour)?'#fff':tint(n);
     ctx.beginPath();ctx.arc(n.px,n.py,n.size+(lit?2:0),0,Math.PI*2);ctx.fill();
     if(spatial&&n.size>=4){
       const r=n.size+(lit?2:0);
@@ -200,7 +232,7 @@ function paint(){
       shine.addColorStop(0,'#ffffffaa');shine.addColorStop(.55,'#ffffff00');shine.addColorStop(1,'#18122e61');
       ctx.fillStyle=shine;ctx.fill();
     }
-    if(n.hub){ctx.strokeStyle=tint(n);ctx.lineWidth=.8;ctx.beginPath();ctx.arc(n.px,n.py,n.size+3,0,7);ctx.stroke()}
+    if(n.hub&&!visible){ctx.strokeStyle=tint(n);ctx.lineWidth=.8;ctx.beginPath();ctx.arc(n.px,n.py,n.size+3,0,7);ctx.stroke()}
     if(n.local){ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.beginPath();ctx.arc(n.px,n.py,n.size+3,0,7);ctx.stroke()}
   }
   ctx.globalAlpha=1;
@@ -222,6 +254,7 @@ function paint(){
   }
 }
 function clear(){
+  $('main').classList.remove('split');
   routeStart=route=flight=null;
   $('input').placeholder='Find a title…';
   if(visible)fit();
@@ -233,17 +266,19 @@ function item(host,tag,text){
 }
 function focusNode(n){
   target=0;
+  const docked=$('main').classList.contains('split');
+  const dx=docked?0:w>720?125:0,dy=docked?0:-h*(w>720?.03:.17);
   const prev=scale;
   if(visible){
     const radius=Math.max(55,...[...visible].map(b=>Math.hypot(n.x-b.x,n.y-b.y,spatial?n.z-b.z:0)));
-    scale=Math.min(3,Math.min(w>720?w-345:w,h*(w>720?.94:.64))*.42/radius);
+    scale=Math.min(3,(docked?Math.min(w,h):Math.min(w>720?w-345:w,h*(w>720?.94:.64)))*.42/radius);
   }else scale=Math.max(scale,1.35);
   if(spatial){
-    flight={node:n,from:{...pivot},x,y,scale:prev,to:scale,dx:w>720?125:0,dy:-h*(w>720?.03:.17),
+    flight={node:n,from:{...pivot},x,y,scale:prev,to:scale,dx,dy,
       start:performance.now()-(reduced.matches?420:0)};
     scale=prev;schedule();return;
   }
-  x=-n.x*scale+(w>720?125:0);y=-n.y*scale-h*(w>720 ? .03 : .17);
+  x=-n.x*scale+dx;y=-n.y*scale+dy;
   schedule();
 }
 function select(n,centre=true,filtered=null){
@@ -269,7 +304,24 @@ function select(n,centre=true,filtered=null){
   selected=n;panel.hidden=false;panel.scrollTop=0;
   if(spatial||centre||w<720||n.px<320&&n.py>h*.5)focusNode(n);
   const close=item(panel,'button','×');close.ariaLabel='Clear selection';close.onclick=clear;
+  const toggle=item(panel,'button','Notes');
+  toggle.className='notes-toggle';
   item(panel,'strong',n.title);
+  const editor=item(panel,'div','');
+  editor.className='editor';
+  const note=item(editor,'textarea','');
+  note.placeholder='Write a note about this title…';
+  note.ariaLabel='My notes for '+n.title;
+  const status=item(editor,'small','Saved on this device only');
+  const key='titlegraph.note.'+(n.id||JSON.stringify([n.type,n.title]));
+  try{note.value=localStorage.getItem(key)||''}catch{status.textContent='Storage unavailable'}
+  note.oninput=()=>{
+    try{
+      if(note.value)localStorage.setItem(key,note.value);
+      else localStorage.removeItem(key);
+      status.textContent='Saved on this device only';
+    }catch{status.textContent='Unable to save. Copy your note before leaving.'}
+  };
   item(panel,'small',(n.local?'Personal · ':'')+n.type+' · '+n.near.size+' links');
   if(tracker&&n.local){
     const open=item(panel,'button','Open in Clean Tracker');
@@ -312,6 +364,7 @@ function select(n,centre=true,filtered=null){
   }
   for(const [other,l] of (filtered||[...n.near]).sort((a,b)=>orderLinks(a[1],b[1]))){
     const btn=item(panel,'button',other.title+' · '+(other.local?'Personal':other.type));
+    btn.className='connection';
     btn.onclick=()=>select(other);
     for(const f of l.facts||[]){
       const line=item(panel,'details','');
@@ -359,7 +412,20 @@ function select(n,centre=true,filtered=null){
     explain.onclick=()=>$('dialog').showModal();
 
   }
-  schedule();
+  function layout(){
+    $('main').classList.toggle('split',split);
+    toggle.textContent=split?'Compact':'Notes';
+    toggle.setAttribute('aria-pressed',split);
+    for(const d of panel.querySelectorAll('details'))d.open=split;
+    if(split&&!depth.selectedIndex&&!route){
+      depth.selectedIndex=1;
+      depth.onchange();
+    }
+    panel.scrollTop=0;
+    schedule();
+  }
+  toggle.onclick=()=>{split=!split;layout()};
+  layout();
 }
 const input=$('input'),results=$('#results');
 input.oninput=()=>{
@@ -442,6 +508,12 @@ canvas.onpointerleave=()=>{hover=null;schedule()};
 const [plus,minus,reset]=document.querySelectorAll('#levels button');
 plus.onclick=()=>zoom(1.4);minus.onclick=()=>zoom(1/1.4);reset.onclick=()=>{clear();fit()};
 $('#format').onchange=build;
+$('#curated').onclick=e=>{
+  curated=!curated;
+  e.currentTarget.textContent=curated?'Curated':'Full';
+  e.currentTarget.setAttribute('aria-pressed',curated);
+  build();
+};
 $('#colour').onclick=e=>{colour=!colour;e.currentTarget.setAttribute('aria-pressed',colour);schedule()};
 
 const board=$('#board'),ranking=$('#ranking');
@@ -487,6 +559,7 @@ $('#help').onclick=()=>$('dialog').showModal();
 $('#done').onclick=()=>$('dialog').close();
 onkeydown=e=>{
   if(document.querySelector('dialog[open]'))return;
+  if(e.target.matches('textarea'))return;
   if(e.key==='Escape'){$('#controls').hidden=true;clear();return}
   if(e.target.matches('input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
   const step=e.shiftKey?90:35;

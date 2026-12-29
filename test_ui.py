@@ -9,7 +9,26 @@ with sync_playwright() as pw:
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.set_default_timeout(30000)
   p.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:8000/')
+  p.wait_for_function("document.querySelector('#stats').textContent.includes('titles')")
+  assert 400<int(p.inner_text('#stats').split()[0])<900
+  p.fill('input','Solo Leveling')
+  p.press('input','Enter')
+  p.tap('.notes-toggle')
+  assert p.is_visible('.editor textarea') and p.input_value('aside select')=='Direct links'
+  p.fill('textarea','Test note')
+  p.tap('#spatial')
+  assert p.input_value('textarea')=='Test note'
+  assert p.evaluate('''()=>{
+    const a=document.querySelector('aside').getBoundingClientRect(),b=document.querySelector('canvas').getBoundingClientRect();
+    return a.right<=b.left || b.bottom<=a.top
+  }''')
+  p.tap('#spatial')
+  p.tap('.notes-toggle')
+  p.tap('#curated')
   assert '1236 titles' in p.inner_text('#stats')
+  p.fill('input','Solo Leveling')
+  p.press('input','Enter')
+  assert p.input_value('textarea')=='Test note'
   for fmt,count in [('Manhwa',520),('Manga',716),('All',1346),('Both',1236)]:
    p.select_option('#format',fmt)
    assert str(count)+' titles' in p.inner_text('#stats')
@@ -39,7 +58,7 @@ with sync_playwright() as pw:
   p.select_option('aside select',label='Direct links')
   p.select_option('aside select',label='Within two steps')
   p.select_option('aside select',label='Whole graph')
-  p.locator('aside button:not(.route)').nth(1).tap()
+  p.locator('aside .connection').first.tap()
   assert p.inner_text('aside strong')!='Berserk'
   p.locator('aside summary[style]').first.tap()
   assert 'features' in p.inner_text('aside details[open]')

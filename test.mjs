@@ -75,3 +75,16 @@ view.move(point,30,-20);
 view.project(point);
 assert(Math.abs(point.rx-rx-30)<1e-8 && Math.abs(point.ry-ry+20)<1e-8);
 assert(Math.abs(point.depth-originalDepth)<1e-8);
+
+import {curate} from './curate.js';
+const overview=curate(createEngine(catalogue.filter(row=>['Manga','Manhwa'].includes(row[3])))());
+const kept=new Set(overview.nodes);
+assert(kept.size<900&&kept.size>400);
+for(const n of kept){
+  assert.equal(overview.nodes[n.index],n);
+  for(const [other,l] of n.near)assert(kept.has(other)&&other.near.get(n)===l);
+}
+assert.equal(overview.links.length*2,overview.nodes.reduce((s,n)=>s+n.near.size,0));
+assert(overview.nodes.filter(n=>n.authors.includes('Mi Ri Hwang')).length<=3);
+for(const title of ['Solo Leveling','Berserk','Gosu','Invincible Mumu','Yongbi the Invincible'])assert(overview.nodes.some(n=>n.title===title),title);
+assert(!overview.nodes.some(n=>n.title.includes('Nagatoro: Comic Anthology')));

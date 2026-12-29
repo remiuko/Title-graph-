@@ -71,3 +71,36 @@ dialog a{color:#c4baff}
 aside .route{border-radius:7px;padding:8px 10px;margin:8px 0}
 #hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#19191ddd;color:#ddd;border-radius:18px;font-size:12px;white-space:nowrap;padding:7px 13px;pointer-events:none}
 @media(max-height:380px){#zoom{display:flex;align-items:end}}
+#curated{border:1px solid #ffffff29;padding:6px 10px}
+#curated[aria-pressed=true],aside .notes-toggle{background:#342b4d;color:#ddd1ff}
+aside .notes-toggle{width:auto;float:right;border:1px solid #a58bff50;border-radius:6px;padding:4px 9px;margin-right:6px;font-size:13px}
+aside strong{display:block;overflow-wrap:anywhere;line-height:1.4}
+aside .connection{margin-top:14px;font-weight:600;color:#d7ccff}
+.editor{display:none}
+main.split{display:grid;grid-template-columns: minmax(330px,45%) 1fr}
+.split #stage{grid-column:2;grid-row:1;min-width:0;min-height:0}
+.split aside{position:static;grid-column:1;grid-row:1;max-height:none;width:100%;height:100%;min-height:0;border:0;border-right:1px solid #ffffff20;border-radius:0;padding:22px;background:#151519;box-shadow:none;overflow-wrap:anywhere}
+.split{grid-template-rows:minmax(0,1fr)}
+.split strong{font-size:20px}
+.split .editor{display:block;clear:both;padding-top:16px}
+.editor textarea{width:100%;min-height:clamp(130px,23vh,330px);resize:vertical;font:15px/1.65 system-ui;color:#eee;background:#202025;border:1px solid #ffffff20;border-radius:9px;padding:14px}
+.editor textarea:focus{outline:1px solid #b196ff}
+.split aside .connection{font-size:16px;padding:16px 0 6px}
+.split aside small,.split aside summary,.split aside p{font-size:14px;line-height:1.55}
+.split aside details[open]{padding:12px}
+.split #hint{left:74%}
+@media(max-width:720px){
+ main.split{grid-template-columns:1fr;grid-template-rows:42% 58%}
+ .split #stage{grid-column:1}
+ .split aside{grid-row:2;border-top:1px solid #ffffff24;padding:15px}
+ .split #zoom{bottom:calc(58% + 6px);gap:3px;right:6px}
+ .split #zoom button{width:32px;height:32px}
+ .split #hint{left:45%;font-size:11px}
+ .split .editor textarea{min-height:102px}
+ footer{gap:4px}
+ #curated{padding:5px 7px}
+}
+@media(max-width:720px) and (max-height:640px){.split #zoom{display:flex;align-items:end}.split #levels{display:flex}}
+
+#stage{position:relative;width:100%;height:100%;min-width:0;min-height:0}
+#tip{position:absolute;pointer-events:none;background:#101015f5;border:1px solid #ffffff24;border-radius:7px;padding:7px 11px;color:#e9e6ff;font-size:12px;max-width:calc(100% - 12px)}

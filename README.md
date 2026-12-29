@@ -39,3 +39,11 @@ records.js contains a local snapshot of additional works, aliases, AniList match
 connections.js joins credits by source identifier and retains direct world, series, and side-story records independently of similarity. No transitive canon or influence is inferred. A catalogue order can describe a change of cast or continuity. A writer credit may include an adaptation or original-story credit. Source levels apply per claim. Official refers to publishers and creators, Catalogue includes secondary records, and Community covers fan notes. The Invincible Mumu timeline is a community note even though the author is confirmed.
 
 Run `node export-tracker.mjs > ../tracker-focal/assets/title-links.json` for the read-only title-page index. Embedded mode uses a same-origin message port, accepts a snapshot only from its parent and can request navigation only by the supplied shelf position. The tracker owns navigation and storage. The standalone version also works without a parent.
+
+## Curated overview and Notes
+
+Manhwa + Manga, Manga and Manhwa start in Curated mode. Tap Curated in the footer to see the full selection. All formats, direct catalogue links and personal views bypass curation. The filter runs after scoring and before layout, so the dashboard, paths and connection counts use visible links while each displayed similarity retains its original evidence and scoring pool.
+
+The filter favours editorial comparisons, history and staff mentorship. It reduces companion editions, repetitive same-creator and universe clusters, a small editorial selection of older print titles and sparsely supported romance entries. Original catalogue order reflects historical readership. Relationship depth here describes the available evidence, not a review of story quality.
+
+Select a title and choose Notes for a split view of direct neighbours, editable notes and expanded evidence. Adjust connection depth to broaden the map. Notes use this browser's local storage and are separate from the tracker and its backups. The spatial view adapts the [medium graph example](https://vasturiano.github.io/3d-force-graph/example/medium-graph/) to the existing D3 simulation and canvas projection. It batches straight links by colour, weight and dash pattern and keeps title navigation inside the graph.

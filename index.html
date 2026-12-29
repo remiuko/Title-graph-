@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>Title Graph</title><link rel="stylesheet" href="graph.css?v=8"></head>
+<link rel="icon" href="data:,"><title>Title Graph</title><link rel="stylesheet" href="graph.css?v=9"></head>
 <body>
 <header><h1>Title Graph</h1><div class="search"><input type="search" aria-label="Find a title" placeholder="Find a title…" autocomplete="off"><div id="results"></div></div>
 <select id="format" aria-label="Title format"><option value="Both">Manhwa + Manga</option><option value="Mine">Personal titles</option><option value="Linked">Personal + links</option><option hidden id="backlog" value="Backlog">My backlog</option><option>Manhwa</option><option>Manga</option><option value="All">All formats</option><option>Manhua</option><option>Light Novel</option></select>
 <button id="colour" aria-pressed="true">Clusters</button></header>
 <main>
-<canvas aria-label="Title graph. Search above to select a title."></canvas>
+<div id="stage"><div id="tip" hidden></div><canvas aria-label="Title graph. Search above to select a title."></canvas></div>
 <section hidden id="controls"><button id="hideForces" aria-label="Close forces">×</button><strong>Graph forces</strong>
 <label>Centre pull<input id="centre" type="range" min="20" max="200" value="100"><output>100%</output></label>
 <label>Repulsion<input id="repulsion" type="range" min="10" max="250" value="100"><output>100%</output></label>
@@ -14,10 +14,12 @@
 <label>Link distance<input id="length" type="range" min="40" max="200" value="100"><output>100%</output></label>
 <label>Node size<input id="size" type="range" min="50" max="200" value="100"><output>100%</output></label><button id="restore">Restore defaults</button></section>
 <div id="zoom"><button id="spatial" title="Toggle 3D view" aria-pressed="false">3D</button><button id="physics" aria-label="Graph forces">⚙</button><div id="levels"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Fit graph" title="Fit graph">⌖</button></div></div>
-<div hidden id="hint">Drag to orbit · Pinch or scroll to zoom</div><aside hidden></aside><div id="empty" hidden>No titles on this shelf. Include the catalogue to explore.</div>
+<div hidden id="hint">Drag to orbit · Pinch or scroll to zoom</div><aside hidden aria-label="Title notes and connections"></aside><div id="empty" hidden>No titles on this shelf. Include the catalogue to explore.</div>
 </main>
-<footer><span id="stats"></span><button id="dashboard">Dashboard</button><button id="help" aria-label="How links work">?</button></footer>
+<footer><span id="stats"></span><button id="curated" aria-pressed="true" title="Switch between curated and full catalogue">Curated</button><button id="dashboard">Dashboard</button><button id="help" aria-label="How links work">?</button></footer>
 <dialog><button id="done">Close</button><h2>Reading the graph</h2>
+<p>Curated trims repetitive creator and universe clusters, companion editions, older romance titles and sparse matches. Press Curated for the full catalogue. Personal views retain every shelf title.</p>
+<p>Choose a title and open Notes to read the evidence beside its graph. Your own notes are stored in this browser, separately from Clean Tracker backups.</p>
 <p>Hover or tap a dot to trace its links. Drag a title to move it, drag the background to pan, and pinch or scroll to zoom. Tap empty space to clear. Use the arrow keys to pan and + or − to zoom. Choose Direct links or Within two steps in a title’s panel to narrow the graph.</p>
 <p>Larger dots have more links. Switch off Clusters for a monochrome view. Grey marks smaller groups. Outside titles come from MyAnimeList, MangaDex and selected publishers and stay out of your library.</p>
 <p>Clean Tracker opens a temporary snapshot of your shelves. Outlined dots are yours. Personal titles compares your own shelf. Personal + links also shows direct catalogue matches. Close the graph to discard the snapshot.</p><h3>Why lines vary</h3>
@@ -42,4 +44,4 @@
 <select id="minimum" aria-label="Minimum link score"><option value="0">Any strength</option><option value="35">35+ points</option><option value="50">50+ points</option><option value="65">65+ points</option></select>
 <label hidden><input type="checkbox" id="personalOnly"> Rank personal titles only</label><small id="count" aria-live="polite"></small><div id="ranking"></div>
 </dialog>
-<script type="module" src="graph.js?v=8"></script></body></html>
+<script type="module" src="graph.js?v=9"></script></body></html>

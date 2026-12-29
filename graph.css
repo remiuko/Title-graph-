@@ -18,7 +18,7 @@ aside{left:12px;bottom:12px;width:min(300px,100% - 80px);max-height:46%;padding:
 #results:not(:empty){top:105%;right:0;width:max(100%,240px);max-height:50vh;z-index:4;padding:6px}
 aside button,#results button{display:block;width:100%;text-align:left;background:none;border:none}
 aside button{border-top:1px solid #ffffff14;border-radius:0;padding-inline:0}
-aside button:first-child,#done{float:right;width:auto;padding:5px 9px;border:0}
+#done{float:right;width:auto;padding:5px 9px;border:0}
 aside a{color:#c4baff}
 small{display:block;font-size:12px;color:#b8b8c2;margin:6px 0;line-height:1.5}
 dialog{width:min(90%,440px);padding:20px;line-height:1.6}
@@ -104,3 +104,40 @@ main.split{display:grid;grid-template-columns: minmax(330px,45%) 1fr}
 
 #stage{position:relative;width:100%;height:100%;min-width:0;min-height:0}
 #tip{position:absolute;pointer-events:none;background:#101015f5;border:1px solid #ffffff24;border-radius:7px;padding:7px 11px;color:#e9e6ff;font-size:12px;max-width:calc(100% - 12px)}
+
+/* The notebook scrolls independently of the live map. */
+aside{--pad:14px;scrollbar-width:thin;scrollbar-color:#46454e transparent}
+.split aside{--pad:clamp(16px,2vw,32px);padding:0 var(--pad) 32px;background:#17171b}
+.note-bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;background:#17171b;padding:10px var(--pad);margin:0 calc(-1 * var(--pad)) 18px;border-bottom:1px solid #ffffff14}
+.note-bar span{display:flex;align-items:center;gap:10px;margin-right:auto;font-weight:600;color:#d6c5ff}
+.note-bar span:before{content:'';width:12px;height:15px;border:1.5px solid currentColor;border-radius:3px;box-shadow:inset 3px 0 #a78aff}
+.note-bar button,.note-bar .notes-toggle{width:auto;margin:0;float:none;padding:6px 10px;border-radius:7px;border:1px solid #ffffff20;font-size:13px;color:#dddbe8;background:#ffffff08}
+.note-bar button:first-of-type{order:2;font-size:20px;line-height:18px}
+.note-heading strong{font-size:clamp(21px,2vw,30px);letter-spacing:-.035em;line-height:1.18}
+.note-heading small{color:#aaa8b8}
+.note-tags{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0 3px}
+.note-tags span,aside h3 span{border-radius:5px;padding:3px 7px;color:#ccc0ef;background:#a98aff17;font-size:12px;font-weight:500}
+.split .editor{position:relative;padding-top:17px}
+.editor label{display:block;font-weight:600;font-size:14px}
+.editor label textarea{display:block;font-weight:400;margin-top:9px;min-height:clamp(112px,17vh,210px);background:#202025;border-color:#ffffff17;line-height:1.6}
+.editor small{position:absolute;right:0;top:17px;margin:0;font-size:11px!important;max-width:64%}
+.sources summary{width:fit-content;padding:6px 0;font-size:13px!important}
+aside summary:not([style]):after{display:none}
+aside h3{display:flex;align-items:center;gap:9px;font-size:17px;padding-top:18px;border-top:1px solid #ffffff17;margin:16px 0 10px}
+.note-actions{display:flex;flex-wrap:wrap;gap:8px}
+.note-actions select,.note-actions .route{margin:0;flex:1 1 132px;min-width:0;font-size:13px;text-align:center}
+aside article{border:1px solid #ffffff13;border-radius:10px;background:#202025;margin:9px 0}
+aside article:has([aria-expanded=true]){border-color:#ab92fc70}
+aside article button.connection,.split aside article button.connection{margin:0;padding:13px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 8px;font-size:15px;border:0;border-radius:10px}
+.connection b{font-size:12px;font-weight:600;color:#d7c8ff;font-variant-numeric:tabular-nums}
+.connection small,.split aside .connection small{font-size:12px;grid-column:1/-1;font-weight:400;margin:0;color:#b5b3c0}
+.connection small:after{content:'⌄';float:right;color:#ccc}
+.connection[aria-expanded=true] small:after{content:'⌃'}
+.connection-body{border-top:1px solid #ffffff10;padding:0 13px 13px}
+aside .connection-body .focus-title{float:none;text-align:left;font-size:13px;padding:10px 0;color:#c8b5ff}
+.connection-body textarea{background:#17171b!important}
+main:not(.split) .note-bar{top:-14px;margin-top:-14px}
+@media(max-width:720px){.split aside{padding-top:0}.note-bar{margin-bottom:12px}.split .editor textarea{min-height:95px}}
+.note-bar div{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#aaa8ba;font-size:12px}
+.note-bar span:before{flex:none}
+aside{scroll-padding-top:60px}

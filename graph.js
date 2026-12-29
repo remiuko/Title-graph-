@@ -10,7 +10,7 @@ import {camera,shortestPath} from './explore.js?v=8';
 const $=s=>document.querySelector(s),canvas=$('canvas'),ctx=canvas.getContext('2d'),panel=$('aside');
 const colours=['#fd705f','#44d3e4','#c88aff','#78db87','#ffac54','#6699ff','#f4dc58','#f279bc','#60bda2','#9dd6ff','#ff947d','#bccc64','#e8acda','#9986f7','#efba83'];
 
-let curated=true,split=false;
+let curated=true,split=true;
 let tracker,searchIndex,routeStart,route,view,hintTimer,flight;
 let spatial=false,yaw=0,pitch=0,distanceToCamera=900,nodeSize=1;
 const pivot={x:0,y:0,z:0};
@@ -140,6 +140,11 @@ function resize(){
   if(selected)focusNode(selected);else fit();
 }
 function tint(n){return colour?colours[n.cluster]||'#aaaab0':n.local?'#ffffff':'#cdcdcf'}
+function lineWeight(l){
+  // Source-only links retain their provenance weight without inventing a score.
+  if(!l.evidence.length)return l.width<=.6?.38:l.width;
+  return l.weak?.38:.42+3.4*(l.strength/100)**2;
+}
 function paint(){
   frame=0;
   if(flight){
@@ -176,42 +181,54 @@ function paint(){
     n.size=Math.max(1.4,Math.sqrt(scale)*nodeSize*(spatial?(2+Math.sqrt(n.r-2)*2.15)*n.factor:n.r));
     if(visible)n.size=Math.min(n.size,(3+Math.sqrt(n.r)*1.35)*nodeSize*(spatial?n.factor:1));
   }
-  function edge(a,b,on,l){
-    if(visible&&(!visible.has(a)||!visible.has(b)))return;
-    ctx.strokeStyle=on?'#a286ff':colour?tint(a):'#bec0cc';
-    ctx.globalAlpha=on?.98:active?.018:colour?.24:.14;
-    if(!l.evidence.length)ctx.setLineDash([4,4]);
-    ctx.lineWidth=on?l.width+.5:l.width;ctx.beginPath();ctx.moveTo(a.px,a.py);
-    const k=spatial?0:colour?.12:.035;
-    ctx.quadraticCurveTo((a.px+b.px)/2+k*(b.py-a.py),(a.py+b.py)/2-k*(b.px-a.px),b.px,b.py);ctx.stroke();
-    if(!l.evidence.length)ctx.setLineDash([]);
+  // Draw the same uninterrupted path for the fine core and its soft outer light.
+  function segment(path,a,b){
+    path.moveTo(a.px,a.py);
+    if(spatial)path.lineTo(b.px,b.py);
+    else{
+      const k=colour?.12:.035;
+      path.quadraticCurveTo((a.px+b.px)/2+k*(b.py-a.py),(a.py+b.py)/2-k*(b.px-a.px),b.px,b.py);
+    }
   }
-  if(spatial){
-    // Batch the projected segments by community, width and evidence style.
-    const batches=new Map();
-    for(const l of links){
-      const {source:a,target:b}=l;
-      if(visible&&(!visible.has(a)||!visible.has(b)))continue;
-      const width=Math.max(.4,Math.round(l.width*2)/2);
-      const ink=colour?tint(a):'#bec0cc', dashed=!l.evidence.length;
-      const key=ink+width+dashed;
-      if(!batches.has(key))batches.set(key,{ink,width,dashed,path:new Path2D()});
-      const {path}=batches.get(key);
-      path.moveTo(a.px,a.py);path.lineTo(b.px,b.py);
+  function stroke(path,ink,width,on){
+    const glow=Math.min(1,Math.max(0,(width-.55)/2));
+    const alpha=on?.62+.35*glow:active?.07:.32+.08*glow;
+    ctx.strokeStyle=ink;
+    if(glow&&(!active||on)){
+      ctx.globalAlpha=alpha*glow*.13;
+      ctx.lineWidth=width+6*glow;
+      ctx.stroke(path);
+      ctx.globalAlpha=alpha*glow*.23;
+      ctx.lineWidth=width+2.6*glow;
+      ctx.stroke(path);
     }
-    ctx.globalAlpha=active?.045:.32;
-    for(const {ink,width,dashed,path} of batches.values()){
-      ctx.strokeStyle=ink;ctx.lineWidth=width;
-      ctx.setLineDash(dashed?[4,4]:[]);ctx.stroke(path);
-    }
-    ctx.setLineDash([]);
-  }else for(const l of links)edge(l.source,l.target,false,l);
+    ctx.globalAlpha=alpha;
+    ctx.lineWidth=on?width*1.15:width;
+    ctx.stroke(path);
+  }
+  function edge(l){
+    if(visible&&(!visible.has(l.source)||!visible.has(l.target)))return;
+    const path=new Path2D();
+    segment(path,l.source,l.target);
+    stroke(path,'#bc9aff',lineWeight(l),true);
+  }
+  const batches=new Map();
+  for(const l of links){
+    const {source:a,target:b}=l;
+    if(visible&&(!visible.has(a)||!visible.has(b)))continue;
+    if(active&&!route&&(active===a||active===b))continue;
+    const width=Math.round(lineWeight(l)*5)/5;
+    const ink=colour?tint(a):'#bec0cc',key=ink+width;
+    if(!batches.has(key))batches.set(key,{ink,width,path:new Path2D()});
+    segment(batches.get(key).path,a,b);
+  }
+  for(const {ink,width,path} of batches.values())stroke(path,ink,width,false);
   if(route){
     for(let i=1;i<route.length;i++){
       const a=route[i-1],b=route[i];
-      edge(a,b,true,a.near.get(b));
+      edge(a.near.get(b));
     }
-  }else if(active)for(const b of active.near.keys())edge(active,b,true,active.near.get(b));
+  }else if(active)for(const l of active.near.values())edge(l);
   const ordered=spatial?[...nodes].sort((a,b)=>a.depth-b.depth):nodes;
   for(const n of ordered){
     if(visible&&!visible.has(n))continue;
@@ -281,6 +298,24 @@ function focusNode(n){
   x=-n.x*scale+dx;y=-n.y*scale+dy;
   schedule();
 }
+function addEditor(host,n){
+  const editor=item(host,'div','');
+  editor.className='editor';
+  const label=item(editor,'label','My notes');
+  const note=item(label,'textarea','');
+  note.placeholder='Write a note about this title…';
+  note.ariaLabel='My notes for '+n.title;
+  const status=item(editor,'small','Local only');
+  const key='titlegraph.note.'+(n.id||JSON.stringify([n.type,n.title]));
+  try{note.value=localStorage.getItem(key)||'';if(note.value)status.textContent='Saved locally'}catch{status.textContent='Storage unavailable'}
+  note.oninput=()=>{
+    try{
+      if(note.value)localStorage.setItem(key,note.value);
+      else localStorage.removeItem(key);
+      status.textContent=note.value?'Saved locally':'Local only';
+    }catch{status.textContent='Unable to save. Copy your note before leaving.'}
+  };
+}
 function select(n,centre=true,filtered=null){
   const source=routeStart;
   clear();if(!n)return;
@@ -303,45 +338,48 @@ function select(n,centre=true,filtered=null){
   }
   selected=n;panel.hidden=false;panel.scrollTop=0;
   if(spatial||centre||w<720||n.px<320&&n.py>h*.5)focusNode(n);
-  const close=item(panel,'button','×');close.ariaLabel='Clear selection';close.onclick=clear;
-  const toggle=item(panel,'button','Notes');
+  const bar=item(panel,'div','');
+  bar.className='note-bar';
+  item(bar,'span','Notes');
+  item(bar,'div',n.title);
+  const close=item(bar,'button','×');close.ariaLabel='Clear selection';close.onclick=clear;
+  const toggle=item(bar,'button','Notes');
   toggle.className='notes-toggle';
-  item(panel,'strong',n.title);
-  const editor=item(panel,'div','');
-  editor.className='editor';
-  const note=item(editor,'textarea','');
-  note.placeholder='Write a note about this title…';
-  note.ariaLabel='My notes for '+n.title;
-  const status=item(editor,'small','Saved on this device only');
-  const key='titlegraph.note.'+(n.id||JSON.stringify([n.type,n.title]));
-  try{note.value=localStorage.getItem(key)||''}catch{status.textContent='Storage unavailable'}
-  note.oninput=()=>{
-    try{
-      if(note.value)localStorage.setItem(key,note.value);
-      else localStorage.removeItem(key);
-      status.textContent='Saved on this device only';
-    }catch{status.textContent='Unable to save. Copy your note before leaving.'}
-  };
-  item(panel,'small',(n.local?'Personal · ':'')+n.type+' · '+n.near.size+' links');
+  const heading=item(panel,'div','');
+  heading.className='note-heading';
+  item(heading,'strong',n.title);
+  item(heading,'small',(n.local?'Personal · ':'')+n.type+' · '+n.near.size+' links');
+  const tags=item(heading,'div','');
+  tags.className='note-tags';
+  for(const genre of new Set(n.genres||[]))item(tags,'span',genre);
+  addEditor(panel,n);
+  const sources=item(panel,'details','');
+  sources.className='sources';
+  item(sources,'summary','Title sources');
   if(tracker&&n.local){
-    const open=item(panel,'button','Open in Clean Tracker');
+    const open=item(sources,'button','Open in Clean Tracker');
     open.onclick=()=>tracker.postMessage({open:n.shelfIndex});
   }
   if(n.id>0){
-  const link=item(panel,'a','View on MyAnimeList ↗');
+  const link=item(sources,'a','View on MyAnimeList ↗');
   link.href='https://myanimelist.net/manga/'+n.id;link.target='_blank';link.rel='noopener noreferrer';
   }
   if(meta[n.id]?.url||meta[n.id]?.md){
-    const a=item(panel,'a',meta[n.id].url?'Naver Series ↗':'MangaDex ↗');
+    const a=item(sources,'a',meta[n.id].url?'Naver Series ↗':'MangaDex ↗');
     a.href=meta[n.id].url||'https://mangadex.org/title/'+meta[n.id].md;
     a.target='_blank';a.rel='noopener noreferrer';
   }
+  if(sources.childElementCount===1)sources.remove();
   if(n.id===121496)item(panel,'small','Compare five mechanics across these titles. This is a reference point, not a claim of origin.');
   if(!n.near.size)item(panel,'small','No supported links in this view. Try a broader selection.');
-  const depth=item(panel,'select','');
+  const headingLinks=item(panel,'h3','Connections');
+  item(headingLinks,'span',String(filtered?.length??n.near.size));
+  const controls=item(panel,'div','');
+  controls.className='note-actions';
+  const depth=item(controls,'select','');
   depth.ariaLabel='Connection depth';
   for(const text of ['Whole graph','Direct links','Within two steps'])item(depth,'option',text);
-  const trace=item(panel,'button','Find shortest path');
+  const trace=item(controls,'button','Find shortest path');
   trace.className='route';
   trace.onclick=()=>{
     if(routeStart){select(n);return}
@@ -363,11 +401,30 @@ function select(n,centre=true,filtered=null){
     all.onclick=()=>select(n,false);
   }
   for(const [other,l] of (filtered||[...n.near]).sort((a,b)=>orderLinks(a[1],b[1]))){
-    const btn=item(panel,'button',other.title+' · '+(other.local?'Personal':other.type));
+    const card=item(panel,'article','');
+    const btn=item(card,'button','');
     btn.className='connection';
-    btn.onclick=()=>select(other);
+    item(btn,'span',other.title);
+    item(btn,'b',l.strength!=null?l.strength+'/100':l.facts?.[0]?.tier||l.history?.kind||'Source');
+    const body=item(card,'div','');
+    body.className='connection-body';
+    body.hidden=true;
+    btn.setAttribute('aria-expanded','false');
+    btn.onclick=()=>{
+      body.hidden=!body.hidden;
+      btn.setAttribute('aria-expanded',!body.hidden);
+      if(!body.hidden&&!body.querySelector('.editor')){
+        addEditor(body,other);
+        follow.after(body.lastElementChild);
+      }
+    };
+    const kind=l.facts?.[0]?.kind||l.history?.kind||l.evidence[0]?.label;
+    item(btn,'small',[(other.local?'Personal':other.type),kind].filter(Boolean).join(' · '));
+    const follow=item(body,'button','Focus this title →');
+    follow.className='focus-title';
+    follow.onclick=()=>select(other);
     for(const f of l.facts||[]){
-      const line=item(panel,'details','');
+      const line=item(body,'details','');
       const direction=f.kind==='Timeline'||f.kind==='Assistant';
       item(line,'summary',f.tier+' · '+(f.kind==='World'?'Shared universe':f.kind==='Timeline'?'Series order':f.kind)+(f.note.includes(' · ')?' · '+f.note.split(' · ')[0]:'')+(direction?' · '+(n.title===f.from?'later work':'earlier work'):''));
       item(line,'small',f.from+(direction?' → ':' / ')+f.to);
@@ -379,26 +436,26 @@ function select(n,centre=true,filtered=null){
     }
     if(l.history){
       const h=l.history;
-      item(panel,'small',h.kind+' · '+h.from+(h.kind==='Influence'?' → ':' / ')+h.to);
-      item(panel,'p',h.note);
+      item(body,'small',h.kind+' · '+h.from+(h.kind==='Influence'?' → ':' / ')+h.to);
+      item(body,'p',h.note);
       for(const [name,url] of h.refs){
-        const a=item(panel,'a',name+' ↗');a.href=url;a.rel='noopener noreferrer';a.target='_blank';
+        const a=item(body,'a',name+' ↗');a.href=url;a.rel='noopener noreferrer';a.target='_blank';
       }
     }
     if(!l.evidence.length)continue;
-    item(panel,'small','Similarity · '+(l.match?'Premise comparison':l.evidence.some(e=>/^(Art|Story|Characters|Power rules) ·/.test(e.label))?'Editorial reading':'Shared metadata'));
+    item(body,'small','Similarity · '+(l.match?'Premise comparison':l.evidence.some(e=>/^(Art|Story|Characters|Power rules) ·/.test(e.label))?'Editorial reading':'Shared metadata'));
     if(l.match){
-      item(panel,'small',l.match.shared.length+'/5 shared mechanics · '+l.match.shared.join(', '));
-      if(!l.history)item(panel,'p',l.match.title+' — '+l.match.contrast);
+      item(body,'small',l.match.shared.length+'/5 shared mechanics · '+l.match.shared.join(', '));
+      if(!l.history)item(body,'p',l.match.title+' — '+l.match.contrast);
     }else{
       const reasons=l.evidence.filter(t=>!t.label.startsWith('Genre')&&!t.label.startsWith('Synopsis')&&!t.label.startsWith('Format')).slice(0,3);
-      item(panel,'small',reasons.map(t=>t.label).join(' • '));
+      item(body,'small',reasons.map(t=>t.label).join(' • '));
     }
     const genres=l.why.filter(t=>t.startsWith('Genre · ')).map(t=>t.slice(8));
-    if(genres.length)item(panel,'small','Shared genres · '+genres.join(', '));
-    const details=item(panel,'details','');
+    if(genres.length)item(body,'small','Shared genres · '+genres.join(', '));
+    const details=item(body,'details','');
     const summary=item(details,'summary',l.strength+'/100 · Why this link?');
-    summary.style.setProperty('--thickness',l.width+'px');
+    summary.style.setProperty('--thickness',lineWeight(l)+'px');
     if(l.weak)item(details,'small','Light overlap · 45% of the general score.');
     if(l.match)item(details,'small',l.match.shared.length+' × 17 for shared mechanics + '+Math.round(l.context*.15)+' from the general score of '+l.context+'/100.');
     if(l.evidence.some(e=>/^(Art|Story|Characters|Power rules) ·/.test(e.label)))item(details,'small','Art and narrative observations are editorial comparisons, not creator statements.');
@@ -416,11 +473,9 @@ function select(n,centre=true,filtered=null){
     $('main').classList.toggle('split',split);
     toggle.textContent=split?'Compact':'Notes';
     toggle.setAttribute('aria-pressed',split);
-    for(const d of panel.querySelectorAll('details'))d.open=split;
-    if(split&&!depth.selectedIndex&&!route){
-      depth.selectedIndex=1;
-      depth.onchange();
-    }
+    if(split&&!depth.selectedIndex&&!route){depth.selectedIndex=1;depth.onchange()}
+    for(const d of panel.querySelectorAll('article details'))d.open=split;
+
     panel.scrollTop=0;
     schedule();
   }

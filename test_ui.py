@@ -13,7 +13,6 @@ with sync_playwright() as pw:
   assert 400<int(p.inner_text('#stats').split()[0])<900
   p.fill('input','Solo Leveling')
   p.press('input','Enter')
-  p.tap('.notes-toggle')
   assert p.is_visible('.editor textarea') and p.input_value('aside select')=='Direct links'
   p.fill('textarea','Test note')
   p.tap('#spatial')
@@ -23,6 +22,7 @@ with sync_playwright() as pw:
     return a.right<=b.left || b.bottom<=a.top
   }''')
   p.tap('#spatial')
+  p.tap('.notes-toggle')
   p.tap('.notes-toggle')
   p.tap('#curated')
   assert '1236 titles' in p.inner_text('#stats')
@@ -53,15 +53,18 @@ with sync_playwright() as pw:
   p.fill('input','Berserk')
   p.press('input','Enter')
   assert p.inner_text('aside strong')=='Berserk'
-  p.locator('aside summary[style]').first.tap()
-  assert 'features' in p.inner_text('aside details[open]')
+  p.locator('aside article:has(summary[style]) .connection').first.tap()
+  assert 'features' in p.locator('aside article .connection-body:visible').first.inner_text()
+  p.locator('article textarea').first.fill('Connected note')
   p.select_option('aside select',label='Direct links')
   p.select_option('aside select',label='Within two steps')
   p.select_option('aside select',label='Whole graph')
-  p.locator('aside .connection').first.tap()
+  assert p.inner_text('aside strong')=='Berserk'
+  p.locator('.connection-body:visible .focus-title').first.tap()
   assert p.inner_text('aside strong')!='Berserk'
-  p.locator('aside summary[style]').first.tap()
-  assert 'features' in p.inner_text('aside details[open]')
+  assert p.locator('textarea').first.input_value()=='Connected note'
+  p.locator('aside article:has(summary[style]) .connection').first.tap()
+  assert 'features' in p.locator('aside article .connection-body:visible').first.inner_text()
   p.locator('#colour').tap()
   p.locator('#levels button').first.tap()
   p.locator('#levels button').last.tap()
